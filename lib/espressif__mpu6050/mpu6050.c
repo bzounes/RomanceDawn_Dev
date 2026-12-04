@@ -175,8 +175,8 @@ esp_err_t mpu6050_get_gyro_sensitivity(mpu6050_handle_t sensor, float *const gyr
         break;
 
     case GYRO_FS_2000DPS:
-        *gyro_sensitivity = 16.4;
-        //*gyro_sensitivity = 8.2;
+        //*gyro_sensitivity = 16.4;
+        *gyro_sensitivity = 8.2;
         break;
 
     default:

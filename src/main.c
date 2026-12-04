@@ -14,6 +14,7 @@
 #include <inttypes.h>
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "palette.h"
 
 #define TAG "RENDER_TEST"
 
@@ -41,45 +42,35 @@ void LedTask(void *pvParameters)
         {
             ESP_LOGI(TAG, "LED strip initialized");
         }
-    
-    RGB red = {255,0,0};
-    RGB orange = {255,125,0};
-    RGB yellow = {255,255,0};
-    RGB sGreen = {125,255,0};
-    RGB green = {0,255,0};
-    RGB turq = {0,255,125};
-    RGB cyan = {0,255,255};
-    RGB ocean = {0,125,255};
-    RGB blue = {0,0,255};
-    RGB violet = {125,0,255};
-    RGB magenta = {255,0,255};
-    RGB rasp = {255,0,124};
-    RGB colorLib[12] = {red, orange, yellow, sGreen, green, turq, cyan, ocean, blue, violet, magenta, rasp};
+    /*Palette Selection*/
+    const RGB (*pal)[PAL_SIZE(PARTY)] = &PARTY;
+    /*----------------*/
+    float divSize = 360.0/((float)PAL_SIZE(*pal));
     rot_ang_t data;
     uint8_t sel = 0;
     float phase = 0;
-    RGB *startClr;
-    RGB *targClr;
+    const RGB *startClr;
+    const RGB *targClr;
     RGB clrTarget;
     while (true)
      {
         if (xQueueReceive(angleQueue, &data, portMAX_DELAY) == pdPASS)
         {
-            sel = (int)(data.gangle/30.0);
-            phase = (float)((int)data.gangle % 30)/30.0;
-            ESP_LOGI(TAG,"MPU Data Received - Sel: %d, Phase: %.2f", sel, phase);
-            startClr = &colorLib[sel];
-            if (sel >= 11)
+            sel = (int)(data.gangle/divSize);
+            phase = (float)((int)data.gangle % (int)divSize)/divSize;
+            ESP_LOGI(TAG,"MPU Data Received - Sel: %d, Phase: %.2f, div size: %.2f", sel, phase, divSize);
+            startClr = &(*pal)[sel];
+            if (sel >= PAL_SIZE(*pal) - 1)
             {
-                targClr = &colorLib[0];
+                targClr = &(*pal)[0];
             }
             else
             {
-                targClr = &colorLib[sel + 1];
+                targClr = &(*pal)[sel + 1];
             }
             clrTarget = lerp(startClr, targClr, phase);
             //scale color
-            clrTarget = ScaleBrightness(&clrTarget, 0.5);
+            clrTarget = ScaleBrightness(&clrTarget, 0.25);
             for(uint8_t idx = 0; idx < MAX_LED; idx++)
             {   
                 led_strip_set_pixel(strip, idx, clrTarget.r, clrTarget.g, clrTarget.b);
