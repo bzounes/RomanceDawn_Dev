@@ -15,8 +15,20 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "palette.h"
+#include "ble.h"
 
-#define TAG "RENDER_TEST"
+const char TAG[] = "RENDER_TEST";
+
+extern uint16_t imu_val_handle;
+extern int16_t conn;
+extern volatile bool subscribed;
+
+typedef struct {
+    float ax, ay, az;
+    float gx, gy, gz;
+} imu_sample_t; //24 bytes
+
+static imu_sample_t batch[5];
 
 QueueHandle_t angleQueue;
 
@@ -30,6 +42,7 @@ void LedTask(void *pvParameters)
     strip_config.max_leds = MAX_LED;
     strip_config.led_model = LED_MODEL_WS2812;
     rmt_config.resolution_hz = 10 * 1000 * 1000; // 10 MHz
+    rmt_config.mem_block_symbols = 256;   // default is 64 on ESP32
 
         esp_err_t ret = led_strip_new_rmt_device(&strip_config, &rmt_config, &strip);
 
@@ -40,7 +53,7 @@ void LedTask(void *pvParameters)
         }
         else
         {
-            ESP_LOGI(TAG, "LED strip initialized");
+            ESP_LOGI("led", "LED init on core %d", xPortGetCoreID());
         }
     /*Palette Selection*/
     const RGB (*pal)[PAL_SIZE(PARTY)] = &PARTY;
@@ -58,7 +71,7 @@ void LedTask(void *pvParameters)
         {
             sel = (int)(data.gangle/divSize);
             phase = (float)((int)data.gangle % (int)divSize)/divSize;
-            ESP_LOGI(TAG,"MPU Data Received - Sel: %d, Phase: %.2f, div size: %.2f", sel, phase, divSize);
+            //ESP_LOGI(TAG,"MPU Data Received - Sel: %d, Phase: %.2f, div size: %.2f", sel, phase, divSize);
             startClr = &(*pal)[sel];
             if (sel >= PAL_SIZE(*pal) - 1)
             {
@@ -79,6 +92,18 @@ void LedTask(void *pvParameters)
         }
     }
      
+}
+
+int imu_notify(const void *data, uint16_t len)
+{
+    if (!subscribed) return BLE_HS_ENOTCONN;
+    if (len > ble_att_mtu(conn) - 3) return BLE_HS_EMSGSIZE;
+
+    struct os_mbuf *om = ble_hs_mbuf_from_flat(data, len);
+    if (!om) return BLE_HS_ENOMEM;
+
+    // consumes om on success or failure, so don't free it
+    return ble_gatts_notify_custom(conn, imu_val_handle, om);
 }
 
 TaskHandle_t mpu_task_hdl = NULL;
@@ -108,6 +133,7 @@ void MpuTask(void *pvParameters)
     int64_t rStart_us = esp_timer_get_time();
     int64_t rElapsed_us;
     uint8_t gest = 0x00;
+    uint8_t counter = 0;
     while(true)
     { 
         // Read from device 1
@@ -123,8 +149,21 @@ void MpuTask(void *pvParameters)
         if (xQueueSend(angleQueue, &rot, pdMS_TO_TICKS(10)) != pdPASS)
         {
             ESP_LOGI(TAG,"Message Queue is Full!");
-        } 
+        }
         if (true)
+        {
+            //asemble payload
+            imu_sample_t temp = {acce.acce_x, acce.acce_y, acce.acce_z,
+                                gyro.gyro_x, gyro.gyro_y, gyro.gyro_z};
+            batch[counter] = temp;
+            if (counter == 4)
+            {
+                imu_notify(&batch, sizeof(batch));
+                counter = 0;
+            }
+            counter++;
+        } 
+        if (false)
         {
             ESP_LOGI(TAG, "Process Time: %lld - Gesture: %x, Twist Angle: %.2f, Tilt Angle: %.2f", elapsed_us, gest, rot.gangle, rot.fangle);
         }
@@ -148,6 +187,8 @@ void app_main()
     // create message queue to send angle data to be rendered
     angleQueue = xQueueCreate(10, sizeof(rot_ang_t));
     // create mpu task
+    BLEInit();
+    ESP_LOGI(TAG, "Started BLE task on core 0");
     xTaskCreatePinnedToCore(
         MpuTask,     // Task function
         "MpuTask",       // Task name
@@ -155,8 +196,9 @@ void app_main()
         NULL,          // Parameters
         1,             // Priority
         &mpu_task_hdl,  // Task handle
-        0              // Core ID (0 or 1)
+        1              // Core ID (0 or 1)
     );
+    ESP_LOGI(TAG, "Started MPU task on core 1");
     // create LED task
     xTaskCreatePinnedToCore(
         LedTask,     // Task function
@@ -165,6 +207,7 @@ void app_main()
         NULL,          // Parameters
         2,             // Priority
         &led_task_hdl,  // Task handle
-        0              // Core ID (0 or 1)
-    );
+        1              // Core ID (0 or 1)
+    ); 
+    ESP_LOGI(TAG, "Started Light task on core 1");
 }
