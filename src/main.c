@@ -16,6 +16,12 @@
 #include "esp_timer.h"
 #include "palette.h"
 #include "ble.h"
+#include <sys/time.h>
+
+#define SCHED_INTV 5 // wake every 5ms for 200 hz
+#define LED_REF 2 // release every 10 ms for 100 hz
+#define MPU_REF 4 // release every 20 ms for 50 hz
+static SemaphoreHandle_t mpu_sem, led_sem; 
 
 const char TAG[] = "RENDER_TEST";
 
@@ -31,6 +37,11 @@ typedef struct {
 static imu_sample_t batch[5];
 
 QueueHandle_t angleQueue;
+
+int64_t TimeUs(struct timeval *tv_now)
+{
+    return (int64_t)tv_now->tv_sec * 1000000L + (int64_t)tv_now->tv_usec;
+}
 
 TaskHandle_t led_task_hdl = NULL;
 void LedTask(void *pvParameters)
@@ -67,6 +78,7 @@ void LedTask(void *pvParameters)
     RGB clrTarget;
     while (true)
      {
+        xSemaphoreTake(led_sem, portMAX_DELAY);
         if (xQueueReceive(angleQueue, &data, portMAX_DELAY) == pdPASS)
         {
             sel = (int)(data.gangle/divSize);
@@ -88,8 +100,8 @@ void LedTask(void *pvParameters)
             {   
                 led_strip_set_pixel(strip, idx, clrTarget.r, clrTarget.g, clrTarget.b);
             }
-            led_strip_refresh(strip);
         }
+        led_strip_refresh(strip);
     }
      
 }
@@ -136,6 +148,7 @@ void MpuTask(void *pvParameters)
     uint8_t counter = 0;
     while(true)
     { 
+        xSemaphoreTake(mpu_sem, portMAX_DELAY);
         // Read from device 1
         start_us = esp_timer_get_time();
         mpu6050_get_acce(mpu6050, &acce);
@@ -180,24 +193,61 @@ void MpuTask(void *pvParameters)
     }
 }
 
+TaskHandle_t sched_task_hdl = NULL;
+void SchedTask(void *pvParameters)
+{
+    uint16_t count = 1;
+    struct timeval tv_now;
+    ESP_LOGI("Scheduler", "Starting scheduler");
+    xSemaphoreGive(mpu_sem);
+    xSemaphoreGive(led_sem);
+    while(true)
+    {
+        if (count % (MPU_REF) == 0)
+        {
+            //release mpu task
+            gettimeofday(&tv_now, NULL);
+            ESP_LOGI("Scheduler","Sched Count: %d Releasing MPU Task at: %lld", count, TimeUs(&tv_now));
+            xSemaphoreGive(mpu_sem);
+        }
+        if (count % (LED_REF) == 0)
+        {
+            //release LED task
+            gettimeofday(&tv_now, NULL);
+            ESP_LOGI("Scheduler","Sched Count: %d Releasing LED Task at: %lld", count, TimeUs(&tv_now));
+            xSemaphoreGive(led_sem);
+        }
+        count++;
+        if (count == 65535)
+        {
+            // reset counter to continue running
+            count = 15;
+        }
+        vTaskDelay(pdMS_TO_TICKS(SCHED_INTV));
+    }
 
+}
 
 void app_main() 
 {
+    // Initalize semaphores
+    mpu_sem = xSemaphoreCreateBinary();
+    led_sem = xSemaphoreCreateBinary();
     // create message queue to send angle data to be rendered
     angleQueue = xQueueCreate(10, sizeof(rot_ang_t));
     // create mpu task
     BLEInit();
-    ESP_LOGI(TAG, "Started BLE task on core 0");
+    ESP_LOGI(TAG, "Started BLE task on core 1");
     xTaskCreatePinnedToCore(
         MpuTask,     // Task function
         "MpuTask",       // Task name
         4096,          // Stack size in bytes
         NULL,          // Parameters
-        1,             // Priority
+        3,             // Priority
         &mpu_task_hdl,  // Task handle
         1              // Core ID (0 or 1)
     );
+
     ESP_LOGI(TAG, "Started MPU task on core 1");
     // create LED task
     xTaskCreatePinnedToCore(
@@ -210,4 +260,16 @@ void app_main()
         1              // Core ID (0 or 1)
     ); 
     ESP_LOGI(TAG, "Started Light task on core 1");
+
+    // make scheduler class for releasing other tasks
+    ESP_LOGI(TAG, "Initalize scheduler");
+    xTaskCreatePinnedToCore(
+        SchedTask,     // Task function
+        "scheduler",       // Task name
+        2048,          // Stack size in bytes
+        NULL,          // Parameters
+        1,             // Priority
+        &sched_task_hdl,  // Task handle
+        1              // Core ID (0 or 1)
+    );
 }
