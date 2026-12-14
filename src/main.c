@@ -21,6 +21,7 @@
 #define SCHED_INTV 10 // wake every 5ms for 200 hz
 #define LED_REF 2 // release every 10 ms for 100 hz
 #define MPU_REF 3 // release every 20 ms for 50 hz
+#define PKT_SIZE 4
 static SemaphoreHandle_t mpu_sem, led_sem; 
 
 const char TAG[] = "RENDER_TEST";
@@ -29,12 +30,15 @@ extern uint16_t imu_val_handle;
 extern int16_t conn;
 extern volatile bool subscribed;
 
-typedef struct {
+typedef struct __attribute__((__packed__)) {
+    int64_t ts;
+    int16_t rax, ray, raz;
+    int16_t rgx, rgy, rgz;
     float ax, ay, az;
     float gx, gy, gz;
-} imu_sample_t; //24 bytes
+} imu_sample_t; //44 bytes
 
-static imu_sample_t batch[5];
+static imu_sample_t batch[PKT_SIZE];
 
 QueueHandle_t angleQueue;
 
@@ -143,6 +147,8 @@ void MpuTask(void *pvParameters)
     mpu6050_acce_value_t acce;
     mpu6050_gyro_value_t gyro;
     mpu6050_temp_value_t temp;
+    mpu6050_raw_acce_value_t racce;
+    mpu6050_raw_gyro_value_t rgyro;
     g_vector_t gvec = {0.0, 0.0, 0.0};
     rot_ang_t rot = {0.0, 0, 0.0, 0.0, 0, 0.0, {0.0, 0.0, 0.0}};
     //int64_t start_us;
@@ -159,6 +165,8 @@ void MpuTask(void *pvParameters)
         mpu6050_get_acce(mpu6050, &acce);
         mpu6050_get_gyro(mpu6050, &gyro);
         mpu6050_get_temp(mpu6050, &temp);
+        mpu6050_get_raw_acce(mpu6050, &racce);
+        mpu6050_get_raw_gyro(mpu6050, &rgyro);
         rElapsed_us = esp_timer_get_time() - rStart_us;
         rStart_us = esp_timer_get_time();
         gest = ProcessMpuFrame(&acce, &gyro, &gvec, &rot, rElapsed_us);
@@ -170,15 +178,19 @@ void MpuTask(void *pvParameters)
         if (true)
         {
             //asemble payload
-            imu_sample_t temp = {acce.acce_x, acce.acce_y, acce.acce_z,
+            imu_sample_t temp = {rStart_us,
+                                racce.raw_acce_x, racce.raw_acce_y, racce.raw_acce_z,
+                                rgyro.raw_gyro_x, rgyro.raw_gyro_y, rgyro.raw_gyro_z,
+                                acce.acce_x, acce.acce_y, acce.acce_z,
                                 gyro.gyro_x, gyro.gyro_y, gyro.gyro_z};
             batch[counter] = temp;
-            if (counter == 4)
+            counter++;
+            if (counter == PKT_SIZE)
             {
                 imu_notify(&batch, sizeof(batch));
                 counter = 0;
             }
-            counter++;
+            
         } 
         if (false)
         {

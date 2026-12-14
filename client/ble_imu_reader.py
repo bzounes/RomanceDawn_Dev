@@ -17,10 +17,11 @@ import asyncio
 import csv
 import struct
 import time
+import os
  
 from bleak import BleakClient, BleakScanner
  
-SAMPLE_SIZE = 24
+SAMPLE_SIZE = 44
 SIG_SUFFIX = "-0000-1000-8000-00805f9b34fb"  # standard (non-custom) UUIDs
  
  
@@ -36,7 +37,7 @@ def decode(data, has_seq=False, big_endian=False):
         data = data[2:]
     if not data or len(data) % SAMPLE_SIZE:
         raise ValueError(f"payload of {len(data)} bytes is not a multiple of {SAMPLE_SIZE}")
-    return seq, list(struct.iter_unpack(order + "6f", data))
+    return seq, list(struct.iter_unpack(order + "q6h6f", data))
  
  
 async def scan():
@@ -63,6 +64,7 @@ def pick_characteristic(client, uuid):
  
 async def run(args):
     print(f"Looking for '{args.name}'...")
+    done = asyncio.Event()
     device = await BleakScanner.find_device_by_filter(
         lambda d, adv: (adv.local_name or d.name) == args.name, timeout=10.0
     )
@@ -70,14 +72,58 @@ async def run(args):
         raise SystemExit("Device not found. Run with no arguments to list devices.")
  
     disconnected = asyncio.Event()
-    csv_file = open(args.csv, "w", newline="") if args.csv else None
-    writer = csv.writer(csv_file) if csv_file else None
-    if writer:
-        writer.writerow(["host_time", "seq", "ax", "ay", "az", "gx", "gy", "gz"])
+    if args.test:
+        stest = True
+        print(f"Starting Structred Test: {args.test}")
+        if args.ntest:
+            ntest = args.ntest
+            #make directory in data folder
+            if os.path.isdir(f"data/{args.test}"):
+                i = 1
+                while True:
+                    if os.path.isdir(f"data/{args.test}_{i}"):
+                        i += 1
+                    else:
+                        #make directory
+                        dpath = f"data/{args.test}_{i}"
+                        os.makedirs(dpath)
+                        break
+            else:
+                dpath = f"data/{args.test}"
+                os.makedirs(dpath)
+        else:
+            ntest = 10 #default 10 tests to be run
+        if args.tlen:
+            tlen = args.tlen
+        else:
+            tlen = 10 #default collect data for 10 seconds
+        if args.dlen:
+            dlen = args.dlen
+        else:
+            dlen = 10 #default delay 10 seconds between test
+        #stuctured test
+        wenabled = False
+        denabled = True
+        tstart = time.time()
+        tcount = 1
+        csv_file = None
+    else:
+        stest = False
+        csv_file = open(args.csv, "w", newline="") if args.csv else None
+        writer = csv.writer(csv_file) if csv_file else None
+        if writer:
+            writer.writerow(["host_time", "seq", "ts", "rax", "ray", "raz", "rgx", "rgy", "rgz", "ax", "ay", "az", "gx", "gy", "gz"])
  
     stats = {"packets": 0, "samples": 0, "lost": 0, "last_seq": None}
  
     def on_notify(_, data):
+        if not stest:
+            nonlocal writer
+        else:
+            nonlocal wenabled
+            nonlocal denabled
+            nonlocal tstart
+            nonlocal tcount
         now = time.time()
         stats["packets"] += 1
         try:
@@ -93,11 +139,35 @@ async def run(args):
                     print(f"Lost {gap} packet(s)")
             stats["last_seq"] = seq
         for sample in samples:
-            stats["samples"] += 1
-            print("a=({:8.3f},{:8.3f},{:8.3f})  g=({:8.2f},{:8.2f},{:8.2f})".format(*sample))
-            if writer:
+            if stest and wenabled:
                 writer.writerow([f"{now:.4f}", seq, *sample])
- 
+                stats["samples"] += 1
+                print("ts = {} ra=({},{},{}) rg=({},{},{}) a=({:8.3f},{:8.3f},{:8.3f})  g=({:8.2f},{:8.2f},{:8.2f})".format(*sample))
+            elif not stest:
+                stats["samples"] += 1
+                print("ts = {} a=({:8.3f},{:8.3f},{:8.3f})  g=({:8.2f},{:8.2f},{:8.2f})".format(*sample))
+                if writer:
+                    writer.writerow([f"{now:.4f}", seq, *sample])
+        if stest and denabled:
+            if time.time() - tstart >= dlen:
+                test_file = open(dpath + f"/{args.test}_{tcount}.csv", "w", newline="")
+                writer = csv.writer(test_file)
+                writer.writerow(["host_time", "seq", "ts", "rax", "ray", "raz", "rgx", "rgy", "rgz", "ax", "ay", "az", "gx", "gy", "gz"])
+                print(f"Test {tcount} starting now for {tlen} seconds")
+                wenabled = True
+                denabled = False
+                tstart = time.time()
+        elif stest and wenabled:
+            if time.time() - tstart >= tlen:
+                print(f"Test {tcount} complete of {ntest}. Delay for {dlen} seconds before next test")
+                wenabled = False
+                denabled = True
+                tstart = time.time()
+                tcount += 1
+                #test_file.close()
+        if stest and tcount > ntest:
+            print("All tests complete disconnecting")
+            done.set()
     start = None
     try:
         async with BleakClient(device, disconnected_callback=lambda _: disconnected.set()) as client:
@@ -105,7 +175,7 @@ async def run(args):
             print(f"MTU: {client.mtu_size}. Subscribing to {uuid}. Ctrl+C to stop.")
             start = time.time()
             await client.start_notify(uuid, on_notify)
-            await disconnected.wait()
+            await done.wait()
             print("Device disconnected.")
     finally:
         if csv_file:
@@ -114,6 +184,7 @@ async def run(args):
             elapsed = max(time.time() - start, 1e-6)
             print(f"{stats['packets']} packets, {stats['samples']} samples "
                   f"({stats['samples'] / elapsed:.1f} Hz), {stats['lost']} lost")
+        await client.disconnect()
  
  
 def main():
@@ -123,6 +194,10 @@ def main():
     p.add_argument("--csv", help="log samples to this CSV file")
     p.add_argument("--seq", action="store_true", help="packets start with a uint16 counter")
     p.add_argument("--big-endian", action="store_true", help="values are big-endian")
+    p.add_argument("--test", help="name of the test being run")
+    p.add_argument("--ntest", type = int, help="number of tests in the set")
+    p.add_argument("--tlen", type = float, help="duration of the test in seconds")
+    p.add_argument("--dlen", type = float, help="delay between sets in a test")
     args = p.parse_args()
     try:
         asyncio.run(run(args) if args.name else scan())
