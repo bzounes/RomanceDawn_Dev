@@ -18,9 +18,9 @@
 #include "ble.h"
 #include <sys/time.h>
 
-#define SCHED_INTV 5 // wake every 5ms for 200 hz
+#define SCHED_INTV 10 // wake every 5ms for 200 hz
 #define LED_REF 2 // release every 10 ms for 100 hz
-#define MPU_REF 4 // release every 20 ms for 50 hz
+#define MPU_REF 3 // release every 20 ms for 50 hz
 static SemaphoreHandle_t mpu_sem, led_sem; 
 
 const char TAG[] = "RENDER_TEST";
@@ -76,9 +76,11 @@ void LedTask(void *pvParameters)
     const RGB *startClr;
     const RGB *targClr;
     RGB clrTarget;
+    //int64_t start_us, end_us;
     while (true)
      {
         xSemaphoreTake(led_sem, portMAX_DELAY);
+        //start_us = esp_timer_get_time();
         if (xQueueReceive(angleQueue, &data, portMAX_DELAY) == pdPASS)
         {
             sel = (int)(data.gangle/divSize);
@@ -100,8 +102,11 @@ void LedTask(void *pvParameters)
             {   
                 led_strip_set_pixel(strip, idx, clrTarget.r, clrTarget.g, clrTarget.b);
             }
+            led_strip_refresh(strip);
         }
-        led_strip_refresh(strip);
+        
+        //end_us = esp_timer_get_time() - start_us;
+        //ESP_LOGI("LED", "Completed in %lld us", end_us);
     }
      
 }
@@ -140,7 +145,7 @@ void MpuTask(void *pvParameters)
     mpu6050_temp_value_t temp;
     g_vector_t gvec = {0.0, 0.0, 0.0};
     rot_ang_t rot = {0.0, 0, 0.0, 0.0, 0, 0.0, {0.0, 0.0, 0.0}};
-    int64_t start_us;
+    //int64_t start_us;
     int64_t elapsed_us;
     int64_t rStart_us = esp_timer_get_time();
     int64_t rElapsed_us;
@@ -150,14 +155,13 @@ void MpuTask(void *pvParameters)
     { 
         xSemaphoreTake(mpu_sem, portMAX_DELAY);
         // Read from device 1
-        start_us = esp_timer_get_time();
+        //start_us = esp_timer_get_time();
         mpu6050_get_acce(mpu6050, &acce);
         mpu6050_get_gyro(mpu6050, &gyro);
         mpu6050_get_temp(mpu6050, &temp);
         rElapsed_us = esp_timer_get_time() - rStart_us;
         rStart_us = esp_timer_get_time();
         gest = ProcessMpuFrame(&acce, &gyro, &gvec, &rot, rElapsed_us);
-        elapsed_us = esp_timer_get_time() - start_us;
         //send new angle to message queue
         if (xQueueSend(angleQueue, &rot, pdMS_TO_TICKS(10)) != pdPASS)
         {
@@ -190,6 +194,8 @@ void MpuTask(void *pvParameters)
             ESP_LOGI(TAG, "Device 1 Read time: %lld us - acce_x:%.2f, acce_y:%.2f, acce_z:%.2f, gyro_x:%.2f, gyro_y:%.2f, gyro_z:%.2f, t:%.2f",elapsed_us, acce.acce_x, acce.acce_y, acce.acce_z, gyro.gyro_x, gyro.gyro_y, gyro.gyro_z, temp.temp);
         }
         //vTaskDelay(pdMS_TO_TICKS(50));
+        //elapsed_us = esp_timer_get_time() - start_us;
+        //ESP_LOGI("MPU","Completed in %lld us", elapsed_us);
     }
 }
 
@@ -203,18 +209,20 @@ void SchedTask(void *pvParameters)
     xSemaphoreGive(led_sem);
     while(true)
     {
+        //xTaskDelayUntil(&last_wake, period);
+        vTaskDelay(pdMS_TO_TICKS(SCHED_INTV));
         if (count % (MPU_REF) == 0)
         {
             //release mpu task
             gettimeofday(&tv_now, NULL);
-            ESP_LOGI("Scheduler","Sched Count: %d Releasing MPU Task at: %lld", count, TimeUs(&tv_now));
+            //ESP_LOGI("Scheduler","Sched Count: %d Releasing MPU Task at: %lld", count, TimeUs(&tv_now));
             xSemaphoreGive(mpu_sem);
         }
         if (count % (LED_REF) == 0)
         {
             //release LED task
             gettimeofday(&tv_now, NULL);
-            ESP_LOGI("Scheduler","Sched Count: %d Releasing LED Task at: %lld", count, TimeUs(&tv_now));
+            //ESP_LOGI("Scheduler","Sched Count: %d Releasing LED Task at: %lld", count, TimeUs(&tv_now));
             xSemaphoreGive(led_sem);
         }
         count++;
@@ -223,7 +231,7 @@ void SchedTask(void *pvParameters)
             // reset counter to continue running
             count = 15;
         }
-        vTaskDelay(pdMS_TO_TICKS(SCHED_INTV));
+        //vTaskDelay(pdMS_TO_TICKS(SCHED_INTV));
     }
 
 }
@@ -243,7 +251,7 @@ void app_main()
         "MpuTask",       // Task name
         4096,          // Stack size in bytes
         NULL,          // Parameters
-        3,             // Priority
+        configMAX_PRIORITIES - 2,             // Priority
         &mpu_task_hdl,  // Task handle
         1              // Core ID (0 or 1)
     );
@@ -255,7 +263,7 @@ void app_main()
         "LedTask",       // Task name
         4096,          // Stack size in bytes
         NULL,          // Parameters
-        2,             // Priority
+        configMAX_PRIORITIES - 1,             // Priority
         &led_task_hdl,  // Task handle
         1              // Core ID (0 or 1)
     ); 
@@ -268,7 +276,7 @@ void app_main()
         "scheduler",       // Task name
         2048,          // Stack size in bytes
         NULL,          // Parameters
-        1,             // Priority
+        configMAX_PRIORITIES - 3,             // Priority
         &sched_task_hdl,  // Task handle
         1              // Core ID (0 or 1)
     );

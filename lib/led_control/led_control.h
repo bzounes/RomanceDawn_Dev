@@ -7,7 +7,7 @@
 #define LED_CONTROL_H
 
 #include <inttypes.h>
-#define LED_PIN 5
+#define LED_PIN 15
 #define MAX_LED 60
 
 // data types
