@@ -145,7 +145,7 @@ async def run(args):
                 print("ts = {} ra=({},{},{}) rg=({},{},{}) a=({:8.3f},{:8.3f},{:8.3f})  g=({:8.2f},{:8.2f},{:8.2f})".format(*sample))
             elif not stest:
                 stats["samples"] += 1
-                print("ts = {} a=({:8.3f},{:8.3f},{:8.3f})  g=({:8.2f},{:8.2f},{:8.2f})".format(*sample))
+                print("ts = {} ra=({},{},{}) rg=({},{},{}) a=({:8.3f},{:8.3f},{:8.3f})  g=({:8.2f},{:8.2f},{:8.2f})".format(*sample))
                 if writer:
                     writer.writerow([f"{now:.4f}", seq, *sample])
         if stest and denabled:
