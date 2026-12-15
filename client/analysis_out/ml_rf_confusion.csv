@@ -1,0 +1,12 @@
+,double_tap,flip_over,holding,liftoff,quarter_flip,rotating,shake,single_tap,stationary,twist,walking
+double_tap,84,0,0,2,0,1,0,13,0,0,0
+flip_over,0,25,0,0,0,0,0,0,0,0,0
+holding,0,0,119,0,0,0,0,1,0,0,0
+liftoff,0,0,0,24,0,0,0,1,0,0,0
+quarter_flip,0,0,0,0,24,1,0,0,0,0,0
+rotating,0,0,0,0,0,60,0,0,0,0,0
+shake,0,0,0,0,0,0,100,0,0,0,0
+single_tap,18,0,1,0,0,0,0,79,0,0,2
+stationary,0,0,1,0,0,0,0,1,118,0,0
+twist,0,0,0,0,0,0,0,0,0,138,2
+walking,0,0,0,3,0,0,0,0,0,1,26
