@@ -1,4 +1,4 @@
-Title: Yaw Negative Z
+Title: Yaw Z
 Type: Gesture
 Accelerometer Full Scale Range: +/- 8g
 Gyroscope Full Scale Range: +/- 2000 dps
