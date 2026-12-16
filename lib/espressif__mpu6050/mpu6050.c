@@ -175,8 +175,8 @@ esp_err_t mpu6050_get_gyro_sensitivity(mpu6050_handle_t sensor, float *const gyr
         break;
 
     case GYRO_FS_2000DPS:
-        //*gyro_sensitivity = 16.4;
-        *gyro_sensitivity = 8.2;
+        *gyro_sensitivity = 16.4;
+        //*gyro_sensitivity = 8.2;
         break;
 
     default:
@@ -394,6 +394,27 @@ esp_err_t mpu6050_get_acce(mpu6050_handle_t sensor, mpu6050_acce_value_t *const 
     return ESP_OK;
 }
 
+esp_err_t mpu6050_get_acce_and_raw(mpu6050_handle_t sensor, mpu6050_acce_value_t *const acce_value, mpu6050_raw_acce_value_t *const raw_acce)
+{
+    esp_err_t ret;
+    float acce_sensitivity;
+    //mpu6050_raw_acce_value_t raw_acce;
+
+    ret = mpu6050_get_acce_sensitivity(sensor, &acce_sensitivity);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    ret = mpu6050_get_raw_acce(sensor, raw_acce);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+
+    acce_value->acce_x = raw_acce->raw_acce_x / acce_sensitivity;
+    acce_value->acce_y = raw_acce->raw_acce_y / acce_sensitivity;
+    acce_value->acce_z = raw_acce->raw_acce_z / acce_sensitivity;
+    return ESP_OK;
+}
+
 esp_err_t mpu6050_get_gyro(mpu6050_handle_t sensor, mpu6050_gyro_value_t *const gyro_value)
 {
     esp_err_t ret;
@@ -412,6 +433,27 @@ esp_err_t mpu6050_get_gyro(mpu6050_handle_t sensor, mpu6050_gyro_value_t *const 
     gyro_value->gyro_x = raw_gyro.raw_gyro_x / gyro_sensitivity;
     gyro_value->gyro_y = raw_gyro.raw_gyro_y / gyro_sensitivity;
     gyro_value->gyro_z = raw_gyro.raw_gyro_z / gyro_sensitivity;
+    return ESP_OK;
+}
+
+esp_err_t mpu6050_get_gyro_and_raw(mpu6050_handle_t sensor, mpu6050_gyro_value_t *const gyro_value, mpu6050_raw_gyro_value_t *const raw_gyro)
+{
+    esp_err_t ret;
+    float gyro_sensitivity;
+    //mpu6050_raw_gyro_value_t raw_gyro;
+
+    ret = mpu6050_get_gyro_sensitivity(sensor, &gyro_sensitivity);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    ret = mpu6050_get_raw_gyro(sensor, raw_gyro);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+
+    gyro_value->gyro_x = raw_gyro->raw_gyro_x / gyro_sensitivity;
+    gyro_value->gyro_y = raw_gyro->raw_gyro_y / gyro_sensitivity;
+    gyro_value->gyro_z = raw_gyro->raw_gyro_z / gyro_sensitivity;
     return ESP_OK;
 }
 

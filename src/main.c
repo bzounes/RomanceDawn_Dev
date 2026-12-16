@@ -162,11 +162,9 @@ void MpuTask(void *pvParameters)
         xSemaphoreTake(mpu_sem, portMAX_DELAY);
         // Read from device 1
         //start_us = esp_timer_get_time();
-        mpu6050_get_acce(mpu6050, &acce);
-        mpu6050_get_gyro(mpu6050, &gyro);
+        mpu6050_get_acce_and_raw(mpu6050, &acce, &racce);
+        mpu6050_get_gyro_and_raw(mpu6050, &gyro, &rgyro);
         mpu6050_get_temp(mpu6050, &temp);
-        mpu6050_get_raw_acce(mpu6050, &racce);
-        mpu6050_get_raw_gyro(mpu6050, &rgyro);
         rElapsed_us = esp_timer_get_time() - rStart_us;
         rStart_us = esp_timer_get_time();
         gest = ProcessMpuFrame(&acce, &gyro, &gvec, &rot, rElapsed_us);
