@@ -16,6 +16,7 @@
 #include "esp_timer.h"
 #include "palette.h"
 #include "ble.h"
+#include "gesture_engine.h"
 #include <sys/time.h>
 
 #define SCHED_INTV 10 // wake every 5ms for 200 hz
@@ -40,7 +41,9 @@ typedef struct __attribute__((__packed__)) {
 
 static imu_sample_t batch[PKT_SIZE];
 
-QueueHandle_t angleQueue;
+static gesture_engine_t eng;
+
+//QueueHandle_t angleQueue;
 
 int64_t TimeUs(struct timeval *tv_now)
 {
@@ -85,6 +88,7 @@ void LedTask(void *pvParameters)
      {
         xSemaphoreTake(led_sem, portMAX_DELAY);
         //start_us = esp_timer_get_time();
+        /*
         if (xQueueReceive(angleQueue, &data, portMAX_DELAY) == pdPASS)
         {
             sel = (int)(data.gangle/divSize);
@@ -111,8 +115,9 @@ void LedTask(void *pvParameters)
         
         //end_us = esp_timer_get_time() - start_us;
         //ESP_LOGI("LED", "Completed in %lld us", end_us);
+         */
+        vTaskDelay(pdTICKS_TO_MS(5));
     }
-     
 }
 
 int imu_notify(const void *data, uint16_t len)
@@ -155,27 +160,40 @@ void MpuTask(void *pvParameters)
     int64_t elapsed_us;
     int64_t rStart_us = esp_timer_get_time();
     int64_t rElapsed_us;
-    uint8_t gest = 0x00;
     uint8_t counter = 0;
+    // Gesture engine
+    gesture_event_t ev[GESTURE_MAX_EVENTS];
+    uint8_t gest;
+    gesture_engine_init(&eng, NULL);
     while(true)
     { 
         xSemaphoreTake(mpu_sem, portMAX_DELAY);
         // Read from device 1
         //start_us = esp_timer_get_time();
-        mpu6050_get_acce(mpu6050, &acce);
-        mpu6050_get_gyro(mpu6050, &gyro);
+        mpu6050_get_acce_and_raw(mpu6050, &acce, &racce);
+        mpu6050_get_gyro_and_raw(mpu6050, &gyro, &rgyro);
         mpu6050_get_temp(mpu6050, &temp);
-        mpu6050_get_raw_acce(mpu6050, &racce);
-        mpu6050_get_raw_gyro(mpu6050, &rgyro);
         rElapsed_us = esp_timer_get_time() - rStart_us;
         rStart_us = esp_timer_get_time();
+        float acc[3] = {acce.acce_x, acce.acce_y, acce.acce_z};
+        float gyr[3] = {gyro.gyro_x, gyro.gyro_y, gyro.gyro_z};
+        gest = gesture_engine_update(&eng, esp_timer_get_time(), acc, gyr, ev);
+        /*
         gest = ProcessMpuFrame(&acce, &gyro, &gvec, &rot, rElapsed_us);
         //send new angle to message queue
         if (xQueueSend(angleQueue, &rot, pdMS_TO_TICKS(10)) != pdPASS)
         {
             ESP_LOGI(TAG,"Message Queue is Full!");
         }
+        */
         if (true)
+        {
+            for (uint8_t i = 0; i < gest; i++)
+            {
+                ESP_LOGI("GESTURE", "%s", gesture_event_name(ev[i]));
+            }
+        }
+        if (false)
         {
             //asemble payload
             imu_sample_t temp = {rStart_us,
@@ -254,7 +272,7 @@ void app_main()
     mpu_sem = xSemaphoreCreateBinary();
     led_sem = xSemaphoreCreateBinary();
     // create message queue to send angle data to be rendered
-    angleQueue = xQueueCreate(10, sizeof(rot_ang_t));
+    //angleQueue = xQueueCreate(10, sizeof(rot_ang_t));
     // create mpu task
     BLEInit();
     ESP_LOGI(TAG, "Started BLE task on core 1");

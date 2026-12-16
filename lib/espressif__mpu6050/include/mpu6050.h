@@ -394,6 +394,9 @@ esp_err_t mpu6050_get_temp(mpu6050_handle_t sensor, mpu6050_temp_value_t *const 
 esp_err_t mpu6050_complimentory_filter(mpu6050_handle_t sensor, const mpu6050_acce_value_t *const acce_value,
                                        const mpu6050_gyro_value_t *const gyro_value, complimentary_angle_t *const complimentary_angle);
 
+esp_err_t mpu6050_get_acce_and_raw(mpu6050_handle_t sensor, mpu6050_acce_value_t *const acce_value, mpu6050_raw_acce_value_t *const raw_acce);
+esp_err_t mpu6050_get_gyro_and_raw(mpu6050_handle_t sensor, mpu6050_gyro_value_t *const gyro_value, mpu6050_raw_gyro_value_t *const raw_gyro);
+
 #ifdef __cplusplus
 }
 #endif

@@ -40,9 +40,11 @@ void i2c_sensor_mpu6050_init(i2c_master_dev_handle_t *dev_handle, mpu6050_handle
     ESP_LOGI(TAG,"Initialing Device at address: %x", addr);
     *mpu = mpu6050_create(dev_handle, addr);
 
+    ret = mpu6050_wake_up(*mpu);
+    
     ret = mpu6050_config(*mpu, ACCE_FS_8G, GYRO_FS_2000DPS);
 
-    ret = mpu6050_wake_up(*mpu);
+    
 }
 
 void ChangeRotationPosition(float *axis, float delta)
