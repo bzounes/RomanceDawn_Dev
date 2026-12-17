@@ -21,7 +21,7 @@
 
 #define SCHED_INTV 10 // wake every 5ms for 200 hz
 #define LED_REF 2 // release every 10 ms for 100 hz
-#define MPU_REF 3 // release every 20 ms for 50 hz
+#define MPU_REF 2 // release every 20 ms for 50 hz
 #define PKT_SIZE 4
 static SemaphoreHandle_t mpu_sem, led_sem; 
 
@@ -41,7 +41,7 @@ typedef struct __attribute__((__packed__)) {
 
 static imu_sample_t batch[PKT_SIZE];
 
-QueueHandle_t angleQueue;
+QueueHandle_t angleQueue, impulseQueue;
 
 int64_t TimeUs(struct timeval *tv_now)
 {
@@ -76,11 +76,13 @@ void LedTask(void *pvParameters)
     /*----------------*/
     float divSize = 360.0/((float)PAL_SIZE(*pal));
     float data;
+    gesture_event_t gest;
     uint8_t sel = 0;
     float phase = 0;
     const RGB *startClr;
     const RGB *targClr;
     RGB clrTarget;
+    float brightness = 0.25;
     //int64_t start_us, end_us;
     while (true)
      {
@@ -102,12 +104,35 @@ void LedTask(void *pvParameters)
             }
             clrTarget = lerp(startClr, targClr, phase);
             //scale color
-            clrTarget = ScaleBrightness(&clrTarget, 0.25);
+            clrTarget = ScaleBrightness(&clrTarget, brightness);
             for(uint8_t idx = 0; idx < MAX_LED; idx++)
             {   
                 led_strip_set_pixel(strip, idx, clrTarget.r, clrTarget.g, clrTarget.b);
             }
             led_strip_refresh(strip);
+        }
+        if (xQueueReceive(impulseQueue, &gest, 0) == pdPASS)
+        {
+            if (gest == GESTURE_SINGLE_TAP)
+            {
+                brightness += 0.05;
+                if (brightness > 0.5)
+                {
+                    brightness = 0.5;
+                }
+            }
+            else if (gest == GESTURE_DOUBLE_TAP)
+            {
+                brightness -= 0.05;
+                if (brightness < 0.05)
+                {
+                    brightness = 0.05;
+                }
+            }
+            else if (gest == GESTURE_SHAKE)
+            {
+                brightness = 0.25;
+            }
         }
         
         //end_us = esp_timer_get_time() - start_us;
@@ -179,6 +204,10 @@ void MpuTask(void *pvParameters)
         {
             ESP_LOGI(TAG,"Message Queue is Full!");
         }
+        if (xQueueSend(impulseQueue, &eng.gest, pdMS_TO_TICKS(10)) != pdPASS)
+        {
+            ESP_LOGI(TAG,"Impulse Message Queue is Full!");
+        }
         if (false)
         {
             DecodeGesture(eng.gest, buff, 20);
@@ -248,6 +277,7 @@ void app_main()
     led_sem = xSemaphoreCreateBinary();
     // create message queue to send angle data to be rendered
     angleQueue = xQueueCreate(10, sizeof(float));
+    impulseQueue = xQueueCreate(10, sizeof(gesture_event_t));
     // create mpu task
     BLEInit();
     ESP_LOGI(TAG, "Started BLE task on core 1");
