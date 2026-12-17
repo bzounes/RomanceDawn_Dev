@@ -1,0 +1,112 @@
+//
+// main.c
+// Brenden Zounes
+// 12/3/2026
+//
+
+#include "gestures_common.h"
+#include <math.h>
+
+// normalization vector function. Returns the magnitude of the vector
+float norm3(const float v[3])
+{
+    return sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+}
+
+// vector dot product function. Returns the dot product result
+float dot3(const float a[3], const float b[3])
+{
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+// transforms a vector into a normalized unit vector
+void unit3(float v[3])
+{
+    float n = norm3(v);
+    if (n > 1e-6f)
+    {
+        v[0] /= n; v[1] /= n; v[2] /= n;
+    }
+    else
+    {
+        v[0] = 0.0f; v[1] = 0.0f; v[2] = 1.0f;
+    }
+}
+
+// initialize the position tracker
+void gesture_pos_init(gesture_pos_tracker_t *pos, const float thresh)
+{
+    pos->update_thresh = thresh;
+
+}
+
+// Reset the position tracking.
+void gesture_pos_reset(gesture_pos_tracker_t *pos)
+{
+    pos->active = false;
+    pos->pos = 0.0f;
+}
+
+// Update the position 
+void gesture_pos_update(gesture_pos_tracker_t *pos, const gesture_rotation_t *rot)
+{
+    if (fabs(rot->w) >= pos->update_thresh)
+    {
+        if (!pos->active)
+        {
+            pos->active = true;
+        }
+        float newAngle = pos->pos + rot->angle;
+        if (newAngle > 360.0f)
+        {
+            newAngle -= 360.f;
+        }
+        else if (newAngle < 0.0f)
+        {
+            newAngle += 360.f;
+        }
+        pos->pos = newAngle;
+        // determine direction for reporting
+        if (rot->w > 0)
+        {
+            pos -> direction = true;
+        }
+        else
+        {
+            pos->direction = false;
+        }
+    }
+    else
+    {
+        if (pos->active)
+        {
+            pos->active = false;
+        }
+    }
+}
+
+gesture_frame_t *gesture_frame_init(void)
+{
+    gesture_frame_t *f = malloc(sizeof(gesture_frame_t));
+    if (f == NULL)
+    {
+        return NULL;
+    }
+    f->n = -1;
+    f->dt = 0.0f;
+    return f;
+}
+
+// helper function for converting struct to array to make life easier
+void convert_acc_to_arr(mpu6050_acce_value_t *data, float *dst)
+{
+    dst[0] = data->acce_x;
+    dst[1] = data->acce_y;
+    dst[2] = data->acce_z;
+}
+void convert_gyr_to_arr(mpu6050_gyro_value_t *data, float *dst)
+{
+    dst[0] = data->gyro_x;
+    dst[1] = data->gyro_y;
+    dst[2] = data->gyro_z;
+}
