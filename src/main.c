@@ -17,6 +17,7 @@
 #include "palette.h"
 #include "ble.h"
 #include <sys/time.h>
+#include "gestures_engine.h"
 
 #define SCHED_INTV 10 // wake every 5ms for 200 hz
 #define LED_REF 2 // release every 10 ms for 100 hz
@@ -74,7 +75,7 @@ void LedTask(void *pvParameters)
     const RGB (*pal)[PAL_SIZE(PARTY)] = &PARTY;
     /*----------------*/
     float divSize = 360.0/((float)PAL_SIZE(*pal));
-    rot_ang_t data;
+    float data;
     uint8_t sel = 0;
     float phase = 0;
     const RGB *startClr;
@@ -87,8 +88,8 @@ void LedTask(void *pvParameters)
         //start_us = esp_timer_get_time();
         if (xQueueReceive(angleQueue, &data, portMAX_DELAY) == pdPASS)
         {
-            sel = (int)(data.gangle/divSize);
-            phase = (float)((int)data.gangle % (int)divSize)/divSize;
+            sel = (int)(data/divSize);
+            phase = (float)((int)data % (int)divSize)/divSize;
             //ESP_LOGI(TAG,"MPU Data Received - Sel: %d, Phase: %.2f, div size: %.2f", sel, phase, divSize);
             startClr = &(*pal)[sel];
             if (sel >= PAL_SIZE(*pal) - 1)
@@ -149,31 +150,31 @@ void MpuTask(void *pvParameters)
     mpu6050_temp_value_t temp;
     mpu6050_raw_acce_value_t racce;
     mpu6050_raw_gyro_value_t rgyro;
-    g_vector_t gvec = {0.0, 0.0, 0.0};
-    rot_ang_t rot = {0.0, 0, 0.0, 0.0, 0, 0.0, {0.0, 0.0, 0.0}};
-    //int64_t start_us;
-    int64_t elapsed_us;
-    int64_t rStart_us = esp_timer_get_time();
-    int64_t rElapsed_us;
-    uint8_t gest = 0x00;
+    int64_t rStart_us;
     uint8_t counter = 0;
+    // initialize gesture engine
+    gesture_engine_t eng;
+    init_gesture_engine(&eng);
     while(true)
     { 
         xSemaphoreTake(mpu_sem, portMAX_DELAY);
         // Read from device 1
-        //start_us = esp_timer_get_time();
+        rStart_us = esp_timer_get_time();
         mpu6050_get_acce_and_raw(mpu6050, &acce, &racce);
         mpu6050_get_gyro_and_raw(mpu6050, &gyro, &rgyro);
         mpu6050_get_temp(mpu6050, &temp);
-        rElapsed_us = esp_timer_get_time() - rStart_us;
-        rStart_us = esp_timer_get_time();
-        gest = ProcessMpuFrame(&acce, &gyro, &gvec, &rot, rElapsed_us);
+        // proccess data
+        update_engine(&eng, &acce, &gyro, esp_timer_get_time());
         //send new angle to message queue
-        if (xQueueSend(angleQueue, &rot, pdMS_TO_TICKS(10)) != pdPASS)
+        if (xQueueSend(angleQueue, &eng.tpos->pos, pdMS_TO_TICKS(10)) != pdPASS)
         {
             ESP_LOGI(TAG,"Message Queue is Full!");
         }
         if (true)
+        {
+            ESP_LOGI(TAG, "Position: %6.9f, Gesture: %d", eng.tpos->pos, eng.gest);
+        }
+        if (false) // for debug. Transmitt BLE packet to a client
         {
             //asemble payload
             imu_sample_t temp = {rStart_us,
@@ -190,22 +191,6 @@ void MpuTask(void *pvParameters)
             }
             
         } 
-        if (false)
-        {
-            ESP_LOGI(TAG, "Process Time: %lld - Gesture: %x, Twist Angle: %.2f, Tilt Angle: %.2f", elapsed_us, gest, rot.gangle, rot.fangle);
-        }
-        if (false)
-        {
-            ESP_LOGI(TAG, "%lld, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f",elapsed_us, acce.acce_x, acce.acce_y, acce.acce_z, gyro.gyro_x, gyro.gyro_y, gyro.gyro_z, temp.temp);
-        }
-        
-        if (false)
-        {
-            ESP_LOGI(TAG, "Device 1 Read time: %lld us - acce_x:%.2f, acce_y:%.2f, acce_z:%.2f, gyro_x:%.2f, gyro_y:%.2f, gyro_z:%.2f, t:%.2f",elapsed_us, acce.acce_x, acce.acce_y, acce.acce_z, gyro.gyro_x, gyro.gyro_y, gyro.gyro_z, temp.temp);
-        }
-        //vTaskDelay(pdMS_TO_TICKS(50));
-        //elapsed_us = esp_timer_get_time() - start_us;
-        //ESP_LOGI("MPU","Completed in %lld us", elapsed_us);
     }
 }
 
@@ -252,7 +237,7 @@ void app_main()
     mpu_sem = xSemaphoreCreateBinary();
     led_sem = xSemaphoreCreateBinary();
     // create message queue to send angle data to be rendered
-    angleQueue = xQueueCreate(10, sizeof(rot_ang_t));
+    angleQueue = xQueueCreate(10, sizeof(float));
     // create mpu task
     BLEInit();
     ESP_LOGI(TAG, "Started BLE task on core 1");
