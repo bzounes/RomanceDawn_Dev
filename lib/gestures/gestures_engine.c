@@ -5,6 +5,7 @@
 // 12/17/2026
 // Gesture driver and reporter
 #include "gestures_engine.h"
+#include "gestures_impulse.h"
 #include <string.h>
 #include "esp_log.h"
 
@@ -28,7 +29,7 @@ gesture_engine_error_t init_gesture_engine(gesture_engine_t *eng)
     {
         return GESTURE_ALLOC;
     }
-    gesture_impulse_t *imp = gesture_impulse_init();
+    gesture_imp_train_t *imp = gesture_imp_train_init();
     if (imp == NULL)
     {
         return GESTURE_ALLOC;
@@ -39,10 +40,7 @@ gesture_engine_error_t init_gesture_engine(gesture_engine_t *eng)
     eng->gest = GESTURE_NONE;
     eng->prev_frame = prev;
     eng->current_frame = curr;
-    eng->imp_count = 0;
     eng->imp = imp;
-    eng->imp_active = false;
-    eng->imp_train_end = -1;
     return GESTURE_OK;
 }
 
@@ -76,41 +74,7 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     const gesture_rotation_t rot = calc_twist(eng->current_frame);
     gesture_pos_update(eng->tpos, &rot);
 
-    // Update impulse detection
-    if (!eng->imp_active) //no impulses being tracked
-    {
-        
-        if(eng->current_frame->amag > IMP_THRESH)
-        {
-            ESP_LOGI("ENGINE","START TRACKING IMPULSE -- COUNT: %d -- MAG: %6.4f", eng->imp_count, eng->current_frame->amag);
-            // above threshold start tracking impulse
-            eng->imp->a_max = eng->current_frame->amag;
-            eng->imp->start = eng->current_frame->ts;
-            eng->imp_active = true;
-        }
-    }
-    else //currently an impulse being tracked
-    {
-        //impulse still rising
-        if (eng->current_frame->amag > eng->imp->a_max)
-        {
-            ESP_LOGI("ENGINE", "IMPULSE RISING -- PREV MAG: %6.4f, NEW MAG: %6.4f", eng->current_frame->amag, eng->imp->a_max);
-            eng->imp->a_max = eng->current_frame->amag;
-        }
-        // impulse returned to normal - count if exceeds threshold
-        else if (eng->current_frame->amag <= IMP_BASELINE)
-        {
-            ESP_LOGI("ENGINE", "IMPULSE HAS SETTLED -- IMPULSE DURATION: %lld",eng->current_frame->ts - eng->imp->start);
-            eng->imp_active = false;
-            if (eng->current_frame->ts - eng->imp->start < IMP_DURATION)
-            {
-                ESP_LOGI("ENGINE","VALID IMPULSE DETECTED ADDING TO COUNT");
-                //valid impulse detected - count towards train
-                eng->imp_count += 1;
-                eng->imp_train_end = eng->current_frame->ts;
-            }
-        }
-    }
+
     // Report detected gesture for twist
     if (eng->tpos->active)
     {
@@ -127,11 +91,12 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     {
         eng->gest = GESTURE_NONE;
     }
-    // Check if device has been steady for a long enough time
-    if (eng->imp_active == false && eng->imp_count > 0 && (eng->current_frame->ts - eng->imp_train_end) > STEADY_THRESH)
+    // Check if any impulses have been reported - override twist
+    uint8_t pulses = track_impulses(eng->current_frame, eng->imp);
+    if (pulses)
     {
         // report based on how many impulses were counted
-        switch (eng->imp_count)
+        switch (pulses)
         {
         case 1: // single tap
             eng->gest = GESTURE_SINGLE_TAP;
@@ -147,9 +112,7 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
             break;
         };
         // reset impulse tracking
-        eng->imp_count = 0;
-        eng->imp_active = false;
-        eng->imp_train_end = -1;
+        reset_imp_train(eng->imp);
     }
 
     return GESTURE_OK;

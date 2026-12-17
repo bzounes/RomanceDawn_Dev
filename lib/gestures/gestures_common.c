@@ -111,18 +111,6 @@ void convert_gyr_to_arr(mpu6050_gyro_value_t *data, float *dst)
     dst[2] = data->gyro_z;
 }
 
-gesture_impulse_t *gesture_impulse_init(void)
-{
-    gesture_impulse_t *i = malloc(sizeof(gesture_impulse_t));
-    if (i == NULL)
-    {
-        return NULL;
-    }
-    i->start = -1;
-    i->a_max = -1;
-    return i;
-}
-
 void DecodeGesture(gesture_event_t gest, char *buff, size_t size)
 {
     switch (gest)

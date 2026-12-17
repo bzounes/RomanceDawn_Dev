@@ -155,7 +155,15 @@ void MpuTask(void *pvParameters)
     // initialize gesture engine
     gesture_engine_t eng;
     char buff[20];
-    init_gesture_engine(&eng);
+    if(init_gesture_engine(&eng) != GESTURE_OK)
+    {
+        while(true)
+        {
+            ESP_LOGI(TAG,"FAILED TO INITALIZE GESTURE ENGINE");
+            vTaskDelay(pdTICKS_TO_MS(1000));
+        }
+    }
+    ESP_LOGI(TAG,"INITALIZED GESTURE ENGINE");
     while(true)
     { 
         xSemaphoreTake(mpu_sem, portMAX_DELAY);
