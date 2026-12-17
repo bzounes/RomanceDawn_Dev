@@ -154,6 +154,7 @@ void MpuTask(void *pvParameters)
     uint8_t counter = 0;
     // initialize gesture engine
     gesture_engine_t eng;
+    char buff[20];
     init_gesture_engine(&eng);
     while(true)
     { 
@@ -170,9 +171,10 @@ void MpuTask(void *pvParameters)
         {
             ESP_LOGI(TAG,"Message Queue is Full!");
         }
-        if (true)
+        if (false)
         {
-            ESP_LOGI(TAG, "Position: %6.9f, Gesture: %d", eng.tpos->pos, eng.gest);
+            DecodeGesture(eng.gest, buff, 20);
+            ESP_LOGI(TAG, "Position: %6.9f, Gesture: %s", eng.tpos->pos, buff);
         }
         if (false) // for debug. Transmitt BLE packet to a client
         {

@@ -11,12 +11,20 @@
 #include "mpu6050.h"
 
 #define DEFAULT_POS_THRESH 1.1
+// impulse detection
+#define IMP_THRESH 1.25
+#define IMP_DURATION 100000
+#define IMP_BASELINE 1.00
+#define STEADY_THRESH 750000
 
 typedef enum
 {
     GESTURE_NONE = 0,
     GESTURE_TWIST_CW,
-    GESTURE_TWIST_CCW
+    GESTURE_TWIST_CCW,
+    GESTURE_SINGLE_TAP,
+    GESTURE_DOUBLE_TAP,
+    GESTURE_SHAKE
 } gesture_event_t;
 
 // proccessed sensor frame used as input 
@@ -39,6 +47,14 @@ typedef struct
     float pos; // angle position
     float update_thresh;
 } gesture_pos_tracker_t;
+
+// Tracking impulse
+typedef struct 
+{
+    int64_t start;
+    float a_max;
+} gesture_impulse_t;
+
 
 // structure defining a rotation
 typedef struct
@@ -64,6 +80,7 @@ void gesture_pos_update(gesture_pos_tracker_t *pos, const gesture_rotation_t *ro
 gesture_frame_t *gesture_frame_init(void);
 void convert_acc_to_arr(mpu6050_acce_value_t *data, float *dst);
 void convert_gyr_to_arr(mpu6050_gyro_value_t *data, float *dst);
-
+gesture_impulse_t *gesture_impulse_init(void);
+void DecodeGesture(gesture_event_t gest, char *buff, size_t size);
 
 #endif

@@ -110,3 +110,43 @@ void convert_gyr_to_arr(mpu6050_gyro_value_t *data, float *dst)
     dst[1] = data->gyro_y;
     dst[2] = data->gyro_z;
 }
+
+gesture_impulse_t *gesture_impulse_init(void)
+{
+    gesture_impulse_t *i = malloc(sizeof(gesture_impulse_t));
+    if (i == NULL)
+    {
+        return NULL;
+    }
+    i->start = -1;
+    i->a_max = -1;
+    return i;
+}
+
+void DecodeGesture(gesture_event_t gest, char *buff, size_t size)
+{
+    switch (gest)
+    {
+    case GESTURE_NONE:
+        snprintf(buff, size, "NO GESTURE");
+        break;
+    case GESTURE_TWIST_CW:
+        snprintf(buff, size, "CW TWIST");
+        break;
+    case GESTURE_TWIST_CCW:
+        snprintf(buff, size, "CCW TWIST");
+        break;
+    case GESTURE_SINGLE_TAP:
+        snprintf(buff, size, "SINGLE TAP");
+        break;  
+    case GESTURE_DOUBLE_TAP:
+        snprintf(buff, size, "DOUBLE TAP");
+        break;
+    case GESTURE_SHAKE:
+        snprintf(buff, size, "SHAKE");
+        break;
+    default:
+        snprintf(buff, size, "UNKNOWN GESTURE");
+        break;          
+    };
+}

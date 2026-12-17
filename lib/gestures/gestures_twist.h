@@ -11,9 +11,6 @@
 #define TWIST_GRAV_ALPHA 0.9
 #define TWIST_MIN_RUN 1
 
-
-
 gesture_rotation_t calc_twist(const gesture_frame_t *f);
-
 
 #endif

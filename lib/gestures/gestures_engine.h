@@ -22,6 +22,10 @@ typedef struct
     gesture_event_t gest;
     gesture_frame_t *prev_frame;
     gesture_frame_t *current_frame;
+    uint8_t imp_count;
+    gesture_impulse_t *imp;
+    bool imp_active;
+    int64_t imp_train_end;
 } gesture_engine_t;
 
 // Initialize gesture enginer
