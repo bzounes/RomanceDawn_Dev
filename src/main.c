@@ -32,6 +32,12 @@ extern uint16_t imu_val_handle;
 extern int16_t conn;
 extern volatile bool subscribed;
 
+static RGB clr_flash = {0,0,255};
+static RGB brt_flash = {255,255,255};
+static RGB tmp_flash = {255,255,0};
+static RGB lck_flash = {255,0,0};
+static RGB ulk_flash = {0,255,0};
+
 typedef struct __attribute__((__packed__)) {
     int64_t ts;
     int16_t rax, ray, raz;
@@ -72,20 +78,21 @@ void LedTask(void *pvParameters)
         {
             ESP_LOGI("led", "LED init on core %d", xPortGetCoreID());
         }
+    // initalize state tracking
+    led_state_t led_state = {TWIST_COLOR, false, &PARTY[0], NULL, 0, 0.25, 0.25};
     /*Palette Selection*/
-    const RGB (*pal)[PAL_SIZE(PARTY)] = &PARTY;
+    //const RGB (*pal)[PAL_SIZE(PARTY)] = &PARTY;
     /*----------------*/
-    float divSize = 360.0/((float)PAL_SIZE(*pal));
-    float data;
+    float divSize = 360.0/(/*(float)PAL_SIZE(led_state.palette)*/8);
+    gesture_pos_tracker_t data;
     gesture_event_t gest;
-    uint8_t sel = 0;
+    //uint8_t sel = 0;
     float phase = 0;
     const RGB *startClr;
     const RGB *targClr;
     RGB clrTarget;
-    float brightness = 0.25;
-    Flash flash;
-    RGB flshClr = {255,255,255}; 
+    //float brightness = 0.25;
+    Flash flash = {esp_timer_get_time(), 500000, false, &clr_flash};
     //int64_t start_us, end_us;
     while (true)
      {
@@ -94,19 +101,41 @@ void LedTask(void *pvParameters)
         //base layer
         if (xQueueReceive(angleQueue, &data, 0) == pdPASS)
         {
-            sel = (int)(data/divSize);
-            phase = (float)((int)data % (int)divSize)/divSize;
-            //ESP_LOGI(TAG,"MPU Data Received - Sel: %d, Phase: %.2f, div size: %.2f", sel, phase, divSize);
-            startClr = &(*pal)[sel];
-            if (sel >= PAL_SIZE(*pal) - 1)
+            if (!led_state.locked)
             {
-                targClr = &(*pal)[0];
+                switch (led_state.twist_mode)
+                {
+                case TWIST_COLOR:
+                    led_state.clr = (int)(data.pos/divSize);
+                    phase = (float)((int)data.pos % (int)divSize)/divSize;
+                    //ESP_LOGI(TAG,"MPU Data Received - Sel: %d, Phase: %.2f, div size: %.2f", sel, phase, divSize);
+                    startClr = &(led_state.palette)[led_state.clr];
+                    if (led_state.clr >= /*PAL_SIZE(*led_state.palette)*/ 8 - 1)
+                    {
+                        targClr = &(led_state.palette)[0];
+                    }
+                    else
+                    {
+                        targClr = &(led_state.palette)[led_state.clr + 1];
+                    }
+                    clrTarget = lerp(startClr, targClr, phase);
+                    break;
+                case TWIST_BRIGHTNESS:
+                    led_state.brightness += data.rot.angle/720.0f;
+                    if (led_state.brightness > 0.5)
+                    {
+                        led_state.brightness = 0.5;
+                    }
+                    else if (led_state.brightness < 0.0)
+                    {
+                        led_state.brightness = 0.0;
+                    }
+                    break;
+                default:
+                    ESP_LOGI("LED","Working on it");
+                    break;
+                };
             }
-            else
-            {
-                targClr = &(*pal)[sel + 1];
-            }
-            clrTarget = lerp(startClr, targClr, phase);
         }
         // effect layer
         if (xQueueReceive(eventQueue, &gest, 0) == pdPASS)
@@ -114,21 +143,49 @@ void LedTask(void *pvParameters)
             if (gest == GESTURE_SINGLE_TAP)
             {
                 flash.t0 = esp_timer_get_time();
-                flash.dur_ms = 300000;
                 flash.active = true;
                 ESP_LOGI("EFFECT LAYER", "STARTING FLASH");
+                if (led_state.locked)
+                {
+                    led_state.locked = false;
+                    flash.clr = &ulk_flash;
+                }
+                else
+                {
+                    led_state.locked = true;
+                    flash.clr = &lck_flash;
+                }
             }
             else if (gest == GESTURE_DOUBLE_TAP)
             {
-                brightness -= 0.05;
-                if (brightness < 0.05)
+                switch (led_state.twist_mode)
                 {
-                    brightness = 0.05;
-                }
+                case TWIST_COLOR:
+                    led_state.twist_mode = TWIST_BRIGHTNESS;
+                    flash.t0 = esp_timer_get_time();
+                    flash.active = true;
+                    flash.clr = &clr_flash;
+                    break;
+                case TWIST_BRIGHTNESS:
+                    led_state.twist_mode = TWIST_COLOR;
+                    flash.t0 = esp_timer_get_time();
+                    flash.active = true;
+                    flash.clr = &brt_flash;
+                    break;
+                default:
+                    ESP_LOGI("LED","Working on it");
+                    break;
+                };
             }
             else if (gest == GESTURE_SHAKE)
             {
-                brightness = 0.25;
+                led_state.twist_mode = TWIST_COLOR;
+                led_state.locked = false;
+                led_state.clr = 0;
+                led_state.brightness = 0.25;
+                flash.t0 = esp_timer_get_time();
+                flash.active = true;
+                flash.clr = &tmp_flash;
             }
         }
         // composite layer
@@ -147,9 +204,9 @@ void LedTask(void *pvParameters)
             }
         }
         //blend
-        RGB clrOutput = RGBlend(clrTarget, flshClr, k*255);
+        RGB clrOutput = RGBlend(clrTarget, *flash.clr, k*255);
         //scale color
-        clrOutput = ScaleBrightness(&clrOutput, brightness);
+        clrOutput = ScaleBrightness(&clrOutput, led_state.brightness);
         for(uint8_t idx = 0; idx < MAX_LED; idx++)
         {   
             led_strip_set_pixel(strip, idx, clrOutput.r, clrOutput.g, clrOutput.b);
@@ -219,8 +276,8 @@ void MpuTask(void *pvParameters)
         mpu6050_get_temp(mpu6050, &temp);
         // proccess data
         update_engine(&eng, &acce, &gyro, esp_timer_get_time());
-        //send new angle to message queue
-        if (xQueueSend(angleQueue, &eng.tpos->pos, pdMS_TO_TICKS(10)) != pdPASS)
+        // Send copy of current position struct
+        if (xQueueSend(angleQueue, eng.tpos, pdMS_TO_TICKS(10)) != pdPASS)
         {
             ESP_LOGI(TAG,"Message Queue is Full!");
         }
@@ -296,8 +353,8 @@ void app_main()
     mpu_sem = xSemaphoreCreateBinary();
     led_sem = xSemaphoreCreateBinary();
     // create message queue to send angle data to be rendered
-    angleQueue = xQueueCreate(10, sizeof(float));
-    eventQueue = xQueueCreate(10, sizeof(gesture_event_t));
+    angleQueue = xQueueCreate(5, sizeof(gesture_pos_tracker_t));
+    eventQueue = xQueueCreate(5, sizeof(gesture_event_t));
     // create mpu task
     BLEInit();
     ESP_LOGI(TAG, "Started BLE task on core 1");

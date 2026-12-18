@@ -117,3 +117,15 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
 
     return GESTURE_OK;
 }   
+
+void shutdown_engine(gesture_engine_t *eng)
+{
+    free(eng->tpos);
+    free(eng->prev_frame);
+    free(eng->current_frame);
+    free(eng->imp);
+    eng->tpos = NULL;
+    eng->prev_frame = NULL;
+    eng->current_frame = NULL;
+    eng->imp = NULL;
+}

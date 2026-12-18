@@ -37,6 +37,8 @@ void unit3(float v[3])
 void gesture_pos_init(gesture_pos_tracker_t *pos, const float thresh)
 {
     pos->update_thresh = thresh;
+    gesture_rotation_t rot = {0,0};
+    pos->rot = rot;
 
 }
 
@@ -44,7 +46,9 @@ void gesture_pos_init(gesture_pos_tracker_t *pos, const float thresh)
 void gesture_pos_reset(gesture_pos_tracker_t *pos)
 {
     pos->active = false;
+    gesture_rotation_t rot = {0,0};
     pos->pos = 0.0f;
+    pos->rot = rot;
 }
 
 // Update the position 
@@ -83,6 +87,7 @@ void gesture_pos_update(gesture_pos_tracker_t *pos, const gesture_rotation_t *ro
             pos->active = false;
         }
     }
+    pos->rot = *rot;
 }
 
 gesture_frame_t *gesture_frame_init(void)

@@ -23,7 +23,27 @@ typedef struct
     int64_t t0;
     int64_t dur_ms;
     bool active;
+    RGB *clr;
 } Flash;
+
+typedef enum
+{
+    TWIST_COLOR = 0,
+    TWIST_BRIGHTNESS,
+    TWIST_TEMPO,
+    TWIST_PALLETE
+} twist_mode_t;
+
+typedef struct 
+{
+    twist_mode_t twist_mode; //Mode
+    bool locked; // locked state
+    const RGB *palette; // color palette
+    void (*pattern)(void); //pattern -- TODO may need to fix
+    uint8_t clr; //palette index
+    float brightness; //scaling parameter
+    float tempo; //pattern update parameter
+} led_state_t;
 
 // prototypes
 RGB ScaleBrightness(const RGB *color, float scale);

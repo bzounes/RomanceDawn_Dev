@@ -32,6 +32,13 @@ typedef struct
     float g[3]; // unit vector gravity
 } gesture_frame_t;
 
+// structure defining a rotation
+typedef struct
+{
+    float angle;
+    float w;
+} gesture_rotation_t;
+
 // Angle tracking state machine
 typedef struct
 {
@@ -39,14 +46,8 @@ typedef struct
     bool direction; // true == CW, false = CCW
     float pos; // angle position
     float update_thresh;
+    gesture_rotation_t rot;
 } gesture_pos_tracker_t;
-
-// structure defining a rotation
-typedef struct
-{
-    float angle;
-    float w;
-} gesture_rotation_t;
 
 // vector normalization helper function
 float norm3(const float v[3]);
