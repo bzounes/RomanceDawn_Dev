@@ -18,6 +18,7 @@
 #include "ble.h"
 #include <sys/time.h>
 #include "gestures_engine.h"
+#include <math.h>
 
 #define SCHED_INTV 10 // wake every 5ms for 200 hz
 #define LED_REF 2 // release every 10 ms for 100 hz
@@ -41,7 +42,7 @@ typedef struct __attribute__((__packed__)) {
 
 static imu_sample_t batch[PKT_SIZE];
 
-QueueHandle_t angleQueue, impulseQueue;
+QueueHandle_t angleQueue, eventQueue;
 
 int64_t TimeUs(struct timeval *tv_now)
 {
@@ -83,12 +84,15 @@ void LedTask(void *pvParameters)
     const RGB *targClr;
     RGB clrTarget;
     float brightness = 0.25;
+    Flash flash;
+    RGB flshClr = {255,255,255}; 
     //int64_t start_us, end_us;
     while (true)
      {
         xSemaphoreTake(led_sem, portMAX_DELAY);
         //start_us = esp_timer_get_time();
-        if (xQueueReceive(angleQueue, &data, portMAX_DELAY) == pdPASS)
+        //base layer
+        if (xQueueReceive(angleQueue, &data, 0) == pdPASS)
         {
             sel = (int)(data/divSize);
             phase = (float)((int)data % (int)divSize)/divSize;
@@ -103,23 +107,16 @@ void LedTask(void *pvParameters)
                 targClr = &(*pal)[sel + 1];
             }
             clrTarget = lerp(startClr, targClr, phase);
-            //scale color
-            clrTarget = ScaleBrightness(&clrTarget, brightness);
-            for(uint8_t idx = 0; idx < MAX_LED; idx++)
-            {   
-                led_strip_set_pixel(strip, idx, clrTarget.r, clrTarget.g, clrTarget.b);
-            }
-            led_strip_refresh(strip);
         }
-        if (xQueueReceive(impulseQueue, &gest, 0) == pdPASS)
+        // effect layer
+        if (xQueueReceive(eventQueue, &gest, 0) == pdPASS)
         {
             if (gest == GESTURE_SINGLE_TAP)
             {
-                brightness += 0.05;
-                if (brightness > 0.5)
-                {
-                    brightness = 0.5;
-                }
+                flash.t0 = esp_timer_get_time();
+                flash.dur_ms = 300000;
+                flash.active = true;
+                ESP_LOGI("EFFECT LAYER", "STARTING FLASH");
             }
             else if (gest == GESTURE_DOUBLE_TAP)
             {
@@ -134,7 +131,30 @@ void LedTask(void *pvParameters)
                 brightness = 0.25;
             }
         }
-        
+        // composite layer
+        float k = 0;
+        if (flash.active)
+        {
+            float t = (esp_timer_get_time() - flash.t0) / (float)flash.dur_ms;
+            if (t >= 1)
+            {
+                flash.active = false;
+                ESP_LOGI("COMPOSITE LAYER", "FLASH COMPLETE");
+            }
+            else
+            {
+                k = expf(-5*t);
+            }
+        }
+        //blend
+        RGB clrOutput = RGBlend(clrTarget, flshClr, k*255);
+        //scale color
+        clrOutput = ScaleBrightness(&clrOutput, brightness);
+        for(uint8_t idx = 0; idx < MAX_LED; idx++)
+        {   
+            led_strip_set_pixel(strip, idx, clrOutput.r, clrOutput.g, clrOutput.b);
+        }
+        led_strip_refresh(strip);
         //end_us = esp_timer_get_time() - start_us;
         //ESP_LOGI("LED", "Completed in %lld us", end_us);
     }
@@ -204,7 +224,7 @@ void MpuTask(void *pvParameters)
         {
             ESP_LOGI(TAG,"Message Queue is Full!");
         }
-        if (xQueueSend(impulseQueue, &eng.gest, pdMS_TO_TICKS(10)) != pdPASS)
+        if (xQueueSend(eventQueue, &eng.gest, pdMS_TO_TICKS(10)) != pdPASS)
         {
             ESP_LOGI(TAG,"Impulse Message Queue is Full!");
         }
@@ -277,7 +297,7 @@ void app_main()
     led_sem = xSemaphoreCreateBinary();
     // create message queue to send angle data to be rendered
     angleQueue = xQueueCreate(10, sizeof(float));
-    impulseQueue = xQueueCreate(10, sizeof(gesture_event_t));
+    eventQueue = xQueueCreate(10, sizeof(gesture_event_t));
     // create mpu task
     BLEInit();
     ESP_LOGI(TAG, "Started BLE task on core 1");

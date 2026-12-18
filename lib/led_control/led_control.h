@@ -18,8 +18,16 @@ typedef struct
     uint8_t b;
 }RGB ;
 
+typedef struct
+{
+    int64_t t0;
+    int64_t dur_ms;
+    bool active;
+} Flash;
+
 // prototypes
 RGB ScaleBrightness(const RGB *color, float scale);
 RGB lerp(const  RGB *start, const  RGB *end, float t);
 bool CompareRGB(const RGB *test, const RGB *target);
+RGB RGBlend(RGB c1, RGB c2, uint8_t n);
 #endif

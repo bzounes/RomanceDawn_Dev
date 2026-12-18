@@ -33,3 +33,12 @@ bool CompareRGB(const RGB *test, const RGB *target)
     }
     return false;
 }
+
+RGB RGBlend(RGB c1, RGB c2, uint8_t n)
+{
+    RGB out;
+    out.r = c1.r +(((int32_t)(c2.r - c1.r) * n) >> 8);
+    out.g = c1.g +(((int32_t)(c2.g - c1.g) * n) >> 8);
+    out.b = c1.b +(((int32_t)(c2.b - c1.b) * n) >> 8);
+    return out;
+}
