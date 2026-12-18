@@ -35,6 +35,7 @@ extern volatile bool subscribed;
 static RGB clr_flash = {0,0,255};
 static RGB brt_flash = {255,255,255};
 static RGB tmp_flash = {255,255,0};
+static RGB pal_flash = {0,255,255};
 static RGB lck_flash = {255,0,0};
 static RGB ulk_flash = {0,255,0};
 
@@ -79,14 +80,14 @@ void LedTask(void *pvParameters)
             ESP_LOGI("led", "LED init on core %d", xPortGetCoreID());
         }
     // initalize state tracking
-    led_state_t led_state = {TWIST_COLOR, false, &PARTY[0], NULL, 0, 0.25, 0.25};
+    led_state_t led_state = {TWIST_PALLETE, false, GetPalette(0), NULL, 0, 0, 0.25, 0.25};
     /*Palette Selection*/
     //const RGB (*pal)[PAL_SIZE(PARTY)] = &PARTY;
     /*----------------*/
-    float divSize = 360.0/(/*(float)PAL_SIZE(led_state.palette)*/8);
+    float divSize = 360.0/(led_state.palette.size);
     gesture_pos_tracker_t data;
     gesture_event_t gest;
-    //uint8_t sel = 0;
+    size_t pal_count = PaletteCount();
     float phase = 0;
     const RGB *startClr;
     const RGB *targClr;
@@ -107,16 +108,16 @@ void LedTask(void *pvParameters)
                 {
                 case TWIST_COLOR:
                     led_state.clr = (int)(data.pos/divSize);
-                    phase = (float)((int)data.pos % (int)divSize)/divSize;
-                    //ESP_LOGI(TAG,"MPU Data Received - Sel: %d, Phase: %.2f, div size: %.2f", sel, phase, divSize);
-                    startClr = &(led_state.palette)[led_state.clr];
-                    if (led_state.clr >= /*PAL_SIZE(*led_state.palette)*/ 8 - 1)
+                    phase = (data.pos / divSize) - led_state.clr;
+                    ESP_LOGI(TAG,"MPU Data Received - Sel: %d, Phase: %.2f, div size: %.2f", led_state.clr, phase, divSize);
+                    startClr = &(led_state.palette.pal)[led_state.clr];
+                    if (led_state.clr >= led_state.palette.size - 1)
                     {
-                        targClr = &(led_state.palette)[0];
+                        targClr = &(led_state.palette.pal)[0];
                     }
                     else
                     {
-                        targClr = &(led_state.palette)[led_state.clr + 1];
+                        targClr = &(led_state.palette.pal)[led_state.clr + 1];
                     }
                     clrTarget = lerp(startClr, targClr, phase);
                     break;
@@ -131,6 +132,13 @@ void LedTask(void *pvParameters)
                         led_state.brightness = 0.0;
                     }
                     break;
+                case TWIST_PALLETE:
+                    led_state.pal_idx = (int)(data.pos/(360.0/(float)pal_count));
+                    led_state.palette = GetPalette(led_state.pal_idx);
+                    divSize = 360.0/(led_state.palette.size);
+                    ESP_LOGI(TAG,"Selected Palette Index: %d, Palette Size: %d, Div Size: %.2f", led_state.pal_idx, led_state.palette.size, divSize);
+                    break;
+                    
                 default:
                     ESP_LOGI("LED","Working on it");
                     break;
@@ -167,10 +175,16 @@ void LedTask(void *pvParameters)
                     flash.clr = &clr_flash;
                     break;
                 case TWIST_BRIGHTNESS:
-                    led_state.twist_mode = TWIST_COLOR;
+                    led_state.twist_mode = TWIST_PALLETE;
                     flash.t0 = esp_timer_get_time();
                     flash.active = true;
                     flash.clr = &brt_flash;
+                    break;
+                case TWIST_PALLETE:
+                    led_state.twist_mode = TWIST_COLOR;
+                    flash.t0 = esp_timer_get_time();
+                    flash.active = true;
+                    flash.clr = &pal_flash;
                     break;
                 default:
                     ESP_LOGI("LED","Working on it");
@@ -183,6 +197,8 @@ void LedTask(void *pvParameters)
                 led_state.locked = false;
                 led_state.clr = 0;
                 led_state.brightness = 0.25;
+                led_state.palette = GetPalette(0);
+                led_state.pal_idx = 0;
                 flash.t0 = esp_timer_get_time();
                 flash.active = true;
                 flash.clr = &tmp_flash;
@@ -203,13 +219,55 @@ void LedTask(void *pvParameters)
                 k = expf(-5*t);
             }
         }
-        //blend
-        RGB clrOutput = RGBlend(clrTarget, *flash.clr, k*255);
-        //scale color
-        clrOutput = ScaleBrightness(&clrOutput, led_state.brightness);
-        for(uint8_t idx = 0; idx < MAX_LED; idx++)
-        {   
-            led_strip_set_pixel(strip, idx, clrOutput.r, clrOutput.g, clrOutput.b);
+        if (led_state.twist_mode == TWIST_PALLETE)
+        {
+            /*
+            // in this state display colors in order of the palette
+            RGB clrOrder[led_state.palette.size];
+            memcpy(&clrOrder[0], led_state.palette.pal, led_state.palette.size * sizeof(RGB));
+            //blend each color to comply with effects
+            if (flash.active)
+            {
+                
+                for(uint8_t idx = 0; idx < led_state.palette.size; idx++)
+                {
+                    clrOrder[idx] = RGBlend(clrOrder[idx], *flash.clr, k*255);
+                }
+            }
+            
+            // scale brightness
+            for(uint8_t idx = 0; idx < led_state.palette.size; idx++)
+            {
+                clrOrder[idx] = ScaleBrightness(&clrOrder[idx], led_state.brightness);
+            }
+            */           
+            uint8_t cdx = 0;
+            RGB tmp;
+            for(uint8_t idx = 0; idx < MAX_LED; idx++)
+            {
+                tmp = led_state.palette.pal[cdx++];
+                if (flash.active)
+                {
+                    tmp = RGBlend(tmp, *flash.clr, k*255);
+                }
+                tmp = ScaleBrightness(&tmp, led_state.brightness);
+                led_strip_set_pixel(strip, idx, tmp.r, tmp.g, tmp.b);
+                if (cdx == led_state.palette.size)
+                {
+                    cdx = 0;
+                }
+            } 
+        }
+        else
+        {
+            //blend
+            RGB clrOutput = RGBlend(clrTarget, *flash.clr, k*255);
+            //scale color
+            clrOutput = ScaleBrightness(&clrOutput, led_state.brightness);
+            for(uint8_t idx = 0; idx < MAX_LED; idx++)
+            {   
+                led_strip_set_pixel(strip, idx, clrOutput.r, clrOutput.g, clrOutput.b);
+            }
         }
         led_strip_refresh(strip);
         //end_us = esp_timer_get_time() - start_us;

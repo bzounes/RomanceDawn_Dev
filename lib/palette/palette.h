@@ -9,12 +9,6 @@
 
 #define PAL_SIZE(arr) sizeof(arr)/sizeof(RGB)
 
-typedef struct
-{
-   const RGB *pal;
-   size_t size;
-} palette_t;
-
  // --- FastLED predefined palette approximations ---
     static const RGB RAINBOW[] = {{255, 0, 0}, {255, 127, 0}, {255, 255, 0}, {0, 255, 0}, {0, 0, 255}, {75, 0, 130}, {148, 0, 211}};
     static const RGB RAINBOW_STRIPE[] = {{255, 0, 0}, {0, 0, 0}, {255, 255, 0}, {0, 0, 0}, {0, 255, 0}, {0, 0, 0}, {0, 0, 255}, {0, 0, 0}};
@@ -88,5 +82,8 @@ typedef struct
     static const RGB ROSE_GOLD[] = {{180, 100, 90}, {230, 150, 130}, {255, 200, 180}, {200, 120, 100}};
     static const RGB TOXIC[] = {{0, 255, 0}, {120, 255, 0}, {40, 180, 0}, {200, 255, 40}};
     static const RGB ICE[] = {{200, 240, 255}, {120, 200, 255}, {40, 120, 255}, {255, 255, 255}};
+
+    palette_t GetPalette(uint8_t idx);
+    size_t PaletteCount(void);
 
     #endif

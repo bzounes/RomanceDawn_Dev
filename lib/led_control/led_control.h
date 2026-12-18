@@ -16,7 +16,7 @@ typedef struct
     uint8_t r;
     uint8_t g;
     uint8_t b;
-}RGB ;
+}RGB;
 
 typedef struct
 {
@@ -34,13 +34,20 @@ typedef enum
     TWIST_PALLETE
 } twist_mode_t;
 
+typedef struct
+{
+   const RGB *pal;
+   size_t size;
+} palette_t;
+
 typedef struct 
 {
     twist_mode_t twist_mode; //Mode
     bool locked; // locked state
-    const RGB *palette; // color palette
+    palette_t palette; // color palette
     void (*pattern)(void); //pattern -- TODO may need to fix
-    uint8_t clr; //palette index
+    uint8_t clr; //color index index
+    uint8_t pal_idx; //palette index
     float brightness; //scaling parameter
     float tempo; //pattern update parameter
 } led_state_t;
