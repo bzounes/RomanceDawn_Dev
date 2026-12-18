@@ -9,10 +9,10 @@
 #include "gestures_common.h"
 
 // impulse detection
-#define IMP_THRESH 1.25
-#define IMP_DURATION 100000
-#define IMP_BASELINE 1.00
-#define STEADY_THRESH 750000
+#define IMP_THRESH 1.2
+#define IMP_DURATION 120000
+#define IMP_BASELINE 1.05
+#define STEADY_THRESH 300000
 
 // Impulse description
 typedef struct 
