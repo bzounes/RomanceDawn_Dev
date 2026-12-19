@@ -8,9 +8,13 @@ Usage:
     python ble_imu_reader.py --name MyDevice      # connect and print data
     python ble_imu_reader.py --name MyDevice --uuid <char-uuid> --csv imu.csv
  
-Default packet format: one or more 24-byte samples of
-float32 ax, ay, az, gx, gy, gz (little-endian), with no header.
-Use --seq if each packet starts with a uint16 sequence number.
+Packet format: one or more samples of int64 ts, int16 raw accel x3, int16 raw
+gyro x3, float32 ax, ay, az, gx, gy, gz (little-endian), 44 bytes, optionally
+followed by a uint8 gesture code (45 bytes; see gesture_event_t). Both sizes
+are accepted. Use --seq if each packet starts with a uint16 sequence number.
+
+Data collection (firmware built with IMU_STREAM 1):
+    python ble_imu_reader.py --name MyDevice --test Single_Tap --ntest 50 --tlen 4 --dlen 3
 """
 import argparse
 import asyncio
@@ -21,7 +25,10 @@ import os
  
 from bleak import BleakClient, BleakScanner
  
-SAMPLE_SIZE = 44
+SAMPLE_FORMATS = {45: "q6h6fB", 44: "q6h6f"}  # with / without the gesture byte
+CSV_HEADER = ["host_time", "seq", "ts", "rax", "ray", "raz", "rgx", "rgy", "rgz",
+              "ax", "ay", "az", "gx", "gy", "gz", "gest"]
+GESTURES = ["NONE", "TWIST_CW", "TWIST_CCW", "SINGLE_TAP", "DOUBLE_TAP", "SHAKE"]
 SIG_SUFFIX = "-0000-1000-8000-00805f9b34fb"  # standard (non-custom) UUIDs
  
  
@@ -35,9 +42,14 @@ def decode(data, has_seq=False, big_endian=False):
             raise ValueError("packet too short for sequence number")
         (seq,) = struct.unpack_from(order + "H", data)
         data = data[2:]
-    if not data or len(data) % SAMPLE_SIZE:
-        raise ValueError(f"payload of {len(data)} bytes is not a multiple of {SAMPLE_SIZE}")
-    return seq, list(struct.iter_unpack(order + "q6h6f", data))
+    for size, fmt in SAMPLE_FORMATS.items():
+        if data and len(data) % size == 0:
+            samples = list(struct.iter_unpack(order + fmt, data))
+            if size == 44:
+                samples = [s + (None,) for s in samples]
+            return seq, samples
+    raise ValueError(f"payload of {len(data)} bytes is not a multiple of "
+                     f"{' or '.join(map(str, SAMPLE_FORMATS))}")
  
  
 async def scan():
@@ -107,12 +119,14 @@ async def run(args):
         tstart = time.time()
         tcount = 1
         csv_file = None
+        test_file = None
+        test_ts = []
     else:
         stest = False
         csv_file = open(args.csv, "w", newline="") if args.csv else None
         writer = csv.writer(csv_file) if csv_file else None
         if writer:
-            writer.writerow(["host_time", "seq", "ts", "rax", "ray", "raz", "rgx", "rgy", "rgz", "ax", "ay", "az", "gx", "gy", "gz"])
+            writer.writerow(CSV_HEADER)
  
     stats = {"packets": 0, "samples": 0, "lost": 0, "last_seq": None}
  
@@ -124,6 +138,8 @@ async def run(args):
             nonlocal denabled
             nonlocal tstart
             nonlocal tcount
+            nonlocal test_file
+            nonlocal test_ts
         now = time.time()
         stats["packets"] += 1
         try:
@@ -139,32 +155,42 @@ async def run(args):
                     print(f"Lost {gap} packet(s)")
             stats["last_seq"] = seq
         for sample in samples:
+            line = "ts = {} ra=({},{},{}) rg=({},{},{}) a=({:8.3f},{:8.3f},{:8.3f})  g=({:8.2f},{:8.2f},{:8.2f})".format(*sample[:13])
+            gest = sample[13]
+            if gest is not None and gest not in (0, 1, 2):  # show taps and shakes only
+                line += "  <<< " + (GESTURES[gest] if gest < len(GESTURES) else str(gest))
             if stest and wenabled:
                 writer.writerow([f"{now:.4f}", seq, *sample])
+                test_ts.append(sample[0])
                 stats["samples"] += 1
-                print("ts = {} ra=({},{},{}) rg=({},{},{}) a=({:8.3f},{:8.3f},{:8.3f})  g=({:8.2f},{:8.2f},{:8.2f})".format(*sample))
+                print(line)
             elif not stest:
                 stats["samples"] += 1
-                print("ts = {} ra=({},{},{}) rg=({},{},{}) a=({:8.3f},{:8.3f},{:8.3f})  g=({:8.2f},{:8.2f},{:8.2f})".format(*sample))
+                print(line)
                 if writer:
                     writer.writerow([f"{now:.4f}", seq, *sample])
         if stest and denabled:
             if time.time() - tstart >= dlen:
                 test_file = open(dpath + f"/{args.test}_{tcount}.csv", "w", newline="")
                 writer = csv.writer(test_file)
-                writer.writerow(["host_time", "seq", "ts", "rax", "ray", "raz", "rgx", "rgy", "rgz", "ax", "ay", "az", "gx", "gy", "gz"])
+                writer.writerow(CSV_HEADER)
+                test_ts = []
                 print(f"Test {tcount} starting now for {tlen} seconds")
                 wenabled = True
                 denabled = False
                 tstart = time.time()
         elif stest and wenabled:
             if time.time() - tstart >= tlen:
-                print(f"Test {tcount} complete of {ntest}. Delay for {dlen} seconds before next test")
+                rate = ""
+                if len(test_ts) > 1:
+                    rate = f" ({(len(test_ts) - 1) / ((test_ts[-1] - test_ts[0]) / 1e6):.1f} Hz)"
+                print(f"Test {tcount} complete of {ntest}{rate}. Delay for {dlen} seconds before next test")
                 wenabled = False
                 denabled = True
                 tstart = time.time()
                 tcount += 1
-                #test_file.close()
+                test_file.close()
+                test_file = None
         if stest and tcount > ntest:
             print("All tests complete disconnecting")
             done.set()
