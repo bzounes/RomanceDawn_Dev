@@ -8,6 +8,17 @@
 #include "pattern.h"
 #include "esp_log.h"
 
+static uint8_t led_segs[8][2] = {
+    {LED_S2_START,LED_S2_END},
+    {LED_S8_START,LED_S8_END},
+    {LED_S5_START,LED_S5_END},
+    {LED_S6_START,LED_S6_END},
+    {LED_S1_START,LED_S1_END},
+    {LED_S7_START,LED_S7_END},
+    {LED_S4_START,LED_S4_END},
+    {LED_S3_START,LED_S3_END},
+};
+
 pattern_t *BuildChasePattern(void)
 {
     uint8_t len = 3;
@@ -77,5 +88,41 @@ pattern_t *BuildFullPattern(void)
     output->pat = pat;
     output->pdx = 0;
     output->pmax = 1;
+    return output;
+}
+
+pattern_t *BuildSegRotationCW(void)
+{
+    uint8_t scene_count = 8;
+    scene_t *pat = malloc(scene_count*sizeof(scene_t));
+    if(pat == NULL)
+    {
+        return NULL;
+    }
+    for (uint8_t seg = 0; seg < scene_count; seg++)
+    {
+        uint8_t seg_size = (led_segs[seg][1] - led_segs[seg][0] + 1);
+        uint8_t *arr = malloc(seg_size * sizeof(uint8_t));
+        if(arr == NULL)
+        {
+            return NULL;
+        }
+        uint8_t count = 0;
+        for(uint8_t idx = led_segs[seg][0]; idx <= led_segs[seg][1]; idx++)
+        {
+            arr[count++] = idx;
+        }
+        scene_t temp_scene = {arr, seg_size};
+        pat[seg]= temp_scene;
+    }
+    pattern_t *output = malloc(sizeof(pattern_t));
+    if(output == NULL)
+    {
+        return NULL;
+    }
+    output->disp = true;
+    output->pat = pat;
+    output->pdx = 0;
+    output->pmax = scene_count;
     return output;
 }

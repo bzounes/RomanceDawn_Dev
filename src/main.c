@@ -25,6 +25,7 @@
 #define LED_REF 2 // release every 10 ms for 100 hz
 #define MPU_REF 2 // release every 20 ms for 50 hz
 #define PKT_SIZE 4
+#define PATTERN_COUNT 3
 static SemaphoreHandle_t mpu_sem, led_sem; 
 
 const char TAG[] = "RENDER_TEST";
@@ -83,10 +84,11 @@ void LedTask(void *pvParameters)
     // build patterns
     pattern_t *full = BuildFullPattern();
     pattern_t *chase = BuildChasePattern();
-    pattern_t *patt_arr[2] = {full, chase};
+    pattern_t *rot_cw = BuildSegRotationCW();
+    pattern_t *patt_arr[PATTERN_COUNT] = {full, chase, rot_cw};
     uint8_t pat_idx = 0;
     // initalize state tracking
-    led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.25, 100000, 
+    led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.15, 100000, 
                                 esp_timer_get_time(), patt_arr[pat_idx]};
     /*Palette Selection*/
     //const RGB (*pal)[PAL_SIZE(PARTY)] = &PARTY;
@@ -221,7 +223,7 @@ void LedTask(void *pvParameters)
                 {
                     //chage pattern
                     pat_idx++;
-                    if(pat_idx >= 2)
+                    if(pat_idx >= PATTERN_COUNT)
                     {
                         pat_idx = 0;
                     }
@@ -367,7 +369,7 @@ void MpuTask(void *pvParameters)
             DecodeGesture(eng.gest, buff, 20);
             ESP_LOGI(TAG, "Position: %6.9f, Gesture: %s", eng.tpos->pos, buff);
         }
-        if (false) // for debug. Transmitt BLE packet to a client
+        if (true) // for debug. Transmitt BLE packet to a client
         {
             //asemble payload
             imu_sample_t temp = {rStart_us,
