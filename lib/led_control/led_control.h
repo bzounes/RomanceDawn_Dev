@@ -42,6 +42,20 @@ typedef struct
 
 typedef struct 
 {
+    uint8_t *active;
+    size_t size;
+} scene_t;
+
+typedef struct 
+{
+    bool disp;
+    uint8_t pdx;
+    uint8_t pmax;
+    scene_t *pat;
+} pattern_t;
+
+typedef struct 
+{
     twist_mode_t twist_mode; //Mode
     bool locked; // locked state
     palette_t palette; // color palette
@@ -49,7 +63,9 @@ typedef struct
     uint8_t clr; //color index index
     uint8_t pal_idx; //palette index
     float brightness; //scaling parameter
-    float tempo; //pattern update parameter
+    uint64_t tempo; //pattern update parameter
+    uint64_t step_start; //start time of the pattern step
+    pattern_t *pat;
 } led_state_t;
 
 // prototypes

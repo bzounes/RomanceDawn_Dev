@@ -19,6 +19,7 @@
 #include <sys/time.h>
 #include "gestures_engine.h"
 #include <math.h>
+#include "pattern.h"
 
 #define SCHED_INTV 10 // wake every 5ms for 200 hz
 #define LED_REF 2 // release every 10 ms for 100 hz
@@ -79,8 +80,12 @@ void LedTask(void *pvParameters)
         {
             ESP_LOGI("led", "LED init on core %d", xPortGetCoreID());
         }
+    // build patterns
+    pattern_t *full = BuildFullPattern();
+    pattern_t *chase = BuildChasePattern();
     // initalize state tracking
-    led_state_t led_state = {TWIST_PALLETE, false, GetPalette(0), NULL, 0, 0, 0.25, 0.25};
+    led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.25, 100000, 
+                                esp_timer_get_time(), chase};
     /*Palette Selection*/
     //const RGB (*pal)[PAL_SIZE(PARTY)] = &PARTY;
     /*----------------*/
@@ -132,6 +137,17 @@ void LedTask(void *pvParameters)
                         led_state.brightness = 0.0;
                     }
                     break;
+                case TWIST_TEMPO:
+                    led_state.tempo += (uint64_t)data.rot.angle*1000;
+                    if(led_state.tempo > 10000000)
+                    {
+                        led_state.tempo = 10000000;
+                    }
+                    else if (led_state.tempo < 30000)
+                    {
+                        led_state.tempo = 30000;
+                    }
+                    break;
                 case TWIST_PALLETE:
                     led_state.pal_idx = (int)(data.pos/(360.0/(float)pal_count));
                     led_state.palette = GetPalette(led_state.pal_idx);
@@ -175,11 +191,17 @@ void LedTask(void *pvParameters)
                     flash.clr = &clr_flash;
                     break;
                 case TWIST_BRIGHTNESS:
-                    led_state.twist_mode = TWIST_PALLETE;
+                    led_state.twist_mode = TWIST_TEMPO;
                     flash.t0 = esp_timer_get_time();
                     flash.active = true;
                     flash.clr = &brt_flash;
                     break;
+                case TWIST_TEMPO:
+                    led_state.twist_mode = TWIST_PALLETE;
+                    flash.t0 = esp_timer_get_time();
+                    flash.active = true;
+                    flash.clr = &tmp_flash;
+                    break;                   
                 case TWIST_PALLETE:
                     led_state.twist_mode = TWIST_COLOR;
                     flash.t0 = esp_timer_get_time();
@@ -220,27 +242,7 @@ void LedTask(void *pvParameters)
             }
         }
         if (led_state.twist_mode == TWIST_PALLETE)
-        {
-            /*
-            // in this state display colors in order of the palette
-            RGB clrOrder[led_state.palette.size];
-            memcpy(&clrOrder[0], led_state.palette.pal, led_state.palette.size * sizeof(RGB));
-            //blend each color to comply with effects
-            if (flash.active)
-            {
-                
-                for(uint8_t idx = 0; idx < led_state.palette.size; idx++)
-                {
-                    clrOrder[idx] = RGBlend(clrOrder[idx], *flash.clr, k*255);
-                }
-            }
-            
-            // scale brightness
-            for(uint8_t idx = 0; idx < led_state.palette.size; idx++)
-            {
-                clrOrder[idx] = ScaleBrightness(&clrOrder[idx], led_state.brightness);
-            }
-            */           
+        {         
             uint8_t cdx = 0;
             RGB tmp;
             for(uint8_t idx = 0; idx < MAX_LED; idx++)
@@ -264,9 +266,23 @@ void LedTask(void *pvParameters)
             RGB clrOutput = RGBlend(clrTarget, *flash.clr, k*255);
             //scale color
             clrOutput = ScaleBrightness(&clrOutput, led_state.brightness);
-            for(uint8_t idx = 0; idx < MAX_LED; idx++)
-            {   
-                led_strip_set_pixel(strip, idx, clrOutput.r, clrOutput.g, clrOutput.b);
+            scene_t temp_scene = led_state.pat->pat[led_state.pat->pdx];
+            ESP_LOGI("PATTERN","Pattern step: %d of %d",led_state.pat->pdx, led_state.pat->pmax );
+            led_strip_clear(strip);
+            for(uint8_t idx = 0; idx < temp_scene.size; idx++)
+            { 
+                
+                led_strip_set_pixel(strip, temp_scene.active[idx], clrOutput.r, clrOutput.g, clrOutput.b);
+            }
+            uint64_t ct = esp_timer_get_time();
+            if (esp_timer_get_time() - led_state.step_start >= led_state.tempo)
+            {
+                led_state.pat->pdx++;
+                led_state.step_start = ct;
+            }
+            if(led_state.pat->pdx >= led_state.pat->pmax)
+            {
+                led_state.pat->pdx = 0;
             }
         }
         led_strip_refresh(strip);
