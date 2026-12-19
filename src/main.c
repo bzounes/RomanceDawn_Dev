@@ -83,9 +83,11 @@ void LedTask(void *pvParameters)
     // build patterns
     pattern_t *full = BuildFullPattern();
     pattern_t *chase = BuildChasePattern();
+    pattern_t *patt_arr[2] = {full, chase};
+    uint8_t pat_idx = 0;
     // initalize state tracking
     led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.25, 100000, 
-                                esp_timer_get_time(), chase};
+                                esp_timer_get_time(), patt_arr[pat_idx]};
     /*Palette Selection*/
     //const RGB (*pal)[PAL_SIZE(PARTY)] = &PARTY;
     /*----------------*/
@@ -215,15 +217,16 @@ void LedTask(void *pvParameters)
             }
             else if (gest == GESTURE_SHAKE)
             {
-                led_state.twist_mode = TWIST_COLOR;
-                led_state.locked = false;
-                led_state.clr = 0;
-                led_state.brightness = 0.25;
-                led_state.palette = GetPalette(0);
-                led_state.pal_idx = 0;
-                flash.t0 = esp_timer_get_time();
-                flash.active = true;
-                flash.clr = &tmp_flash;
+                if(!led_state.locked)
+                {
+                    //chage pattern
+                    pat_idx++;
+                    if(pat_idx >= 2)
+                    {
+                        pat_idx = 0;
+                    }
+                    led_state.pat = patt_arr[pat_idx];
+                }
             }
         }
         // composite layer
