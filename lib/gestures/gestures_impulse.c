@@ -90,6 +90,7 @@ gesture_event_t gesture_impulse_update(gesture_impulse_t *i, const gesture_frame
     case IMP_SHAKE_IDLE: // currently not traking a potential shake
         if (i->shake_energy > IMP_SHAKE_ON)
         {
+            ESP_LOGD(TAG, "Potential shake detected. Start tracking");
             i->shake_state = IMP_SHAKE_RISING;
             i->shake_t0 = t;
         }
@@ -110,6 +111,7 @@ gesture_event_t gesture_impulse_update(gesture_impulse_t *i, const gesture_frame
     case IMP_SHAKE_ACTIVE:
         if (i->shake_energy < IMP_SHAKE_OFF) //energy has fallen off
         {
+            ESP_LOGD(TAG, "Shake rejected energy fell off (energy %.2f)", i->shake_energy);
             i->shake_state = IMP_SHAKE_IDLE;
             i->shake_hold_until = t + IMP_SHAKE_HOLD_US; //wait for residual
         }

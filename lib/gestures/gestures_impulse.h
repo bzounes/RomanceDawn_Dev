@@ -31,7 +31,7 @@
 
 // Shake tunning parameters
 #define IMP_SHAKE_TAU         0.25f   // s, time constant of the shake energy average
-#define IMP_SHAKE_ON          0.90f   // g, energy above this starts a possible shake
+#define IMP_SHAKE_ON          0.80f   // g, energy above this starts a possible shake
 #define IMP_SHAKE_OFF         0.30f   // g, energy below this ends the shake
 #define IMP_SHAKE_MIN_US      250000  // us, energy must stay high this long to count
 #define IMP_SHAKE_HOLD_US     500000  // us, taps ignored this long after a shake ends
