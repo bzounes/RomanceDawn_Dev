@@ -26,6 +26,8 @@
 #define MPU_REF 2 // release every 20 ms for 50 hz
 #define PKT_SIZE 4
 #define PATTERN_COUNT 3
+
+#define IMU_STREAM 0
 static SemaphoreHandle_t mpu_sem, led_sem; 
 
 const char TAG[] = "RENDER_TEST";
@@ -47,7 +49,8 @@ typedef struct __attribute__((__packed__)) {
     int16_t rgx, rgy, rgz;
     float ax, ay, az;
     float gx, gy, gz;
-} imu_sample_t; //44 bytes
+    uint8_t gest;
+} imu_sample_t; //45 bytes
 
 static imu_sample_t batch[PKT_SIZE];
 
@@ -118,7 +121,7 @@ void LedTask(void *pvParameters)
                 case TWIST_COLOR:
                     led_state.clr = (int)(data.pos/divSize);
                     phase = (data.pos / divSize) - led_state.clr;
-                    ESP_LOGI(TAG,"MPU Data Received - Sel: %d, Phase: %.2f, div size: %.2f", led_state.clr, phase, divSize);
+                    //ESP_LOGI(TAG,"MPU Data Received - Sel: %d, Phase: %.2f, div size: %.2f", led_state.clr, phase, divSize);
                     startClr = &(led_state.palette.pal)[led_state.clr];
                     if (led_state.clr >= led_state.palette.size - 1)
                     {
@@ -156,7 +159,7 @@ void LedTask(void *pvParameters)
                     led_state.pal_idx = (int)(data.pos/(360.0/(float)pal_count));
                     led_state.palette = GetPalette(led_state.pal_idx);
                     divSize = 360.0/(led_state.palette.size);
-                    ESP_LOGI(TAG,"Selected Palette Index: %d, Palette Size: %d, Div Size: %.2f", led_state.pal_idx, led_state.palette.size, divSize);
+                    //ESP_LOGI(TAG,"Selected Palette Index: %d, Palette Size: %d, Div Size: %.2f", led_state.pal_idx, led_state.palette.size, divSize);
                     break;
                     
                 default:
@@ -272,7 +275,7 @@ void LedTask(void *pvParameters)
             //scale color
             clrOutput = ScaleBrightness(&clrOutput, led_state.brightness);
             scene_t temp_scene = led_state.pat->pat[led_state.pat->pdx];
-            ESP_LOGI("PATTERN","Pattern step: %d of %d",led_state.pat->pdx, led_state.pat->pmax );
+            //ESP_LOGI("PATTERN","Pattern step: %d of %d",led_state.pat->pdx, led_state.pat->pmax );
             led_strip_clear(strip);
             for(uint8_t idx = 0; idx < temp_scene.size; idx++)
             { 
@@ -369,14 +372,15 @@ void MpuTask(void *pvParameters)
             DecodeGesture(eng.gest, buff, 20);
             ESP_LOGI(TAG, "Position: %6.9f, Gesture: %s", eng.tpos->pos, buff);
         }
-        if (true) // for debug. Transmitt BLE packet to a client
+        if (IMU_STREAM) // for debug. Transmitt BLE packet to a client
         {
             //asemble payload
             imu_sample_t temp = {rStart_us,
                                 racce.raw_acce_x, racce.raw_acce_y, racce.raw_acce_z,
                                 rgyro.raw_gyro_x, rgyro.raw_gyro_y, rgyro.raw_gyro_z,
                                 acce.acce_x, acce.acce_y, acce.acce_z,
-                                gyro.gyro_x, gyro.gyro_y, gyro.gyro_z};
+                                gyro.gyro_x, gyro.gyro_y, gyro.gyro_z,
+                                (uint8_t)eng.gest};
             batch[counter] = temp;
             counter++;
             if (counter == PKT_SIZE)

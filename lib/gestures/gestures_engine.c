@@ -8,6 +8,7 @@
 #include "gestures_impulse.h"
 #include <string.h>
 #include "esp_log.h"
+#include <math.h>
 
 #define US_TO_S 1000000.0f
 
@@ -29,7 +30,7 @@ gesture_engine_error_t init_gesture_engine(gesture_engine_t *eng)
     {
         return GESTURE_ALLOC;
     }
-    gesture_imp_train_t *imp = gesture_imp_train_init();
+    gesture_impulse_t *imp = gesture_impulse_init();
     if (imp == NULL)
     {
         return GESTURE_ALLOC;
@@ -67,6 +68,7 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     // calculate magnitudes
     eng->current_frame->amag = norm3(eng->current_frame->acce);
     eng->current_frame->gmag = norm3(eng->current_frame->gyro);
+    eng->current_frame->jmag = fabsf(eng->current_frame->amag - eng->prev_frame->amag);
     // calculate gravity unit vector
     unit3(eng->current_frame->g);
 
@@ -92,27 +94,13 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
         eng->gest = GESTURE_NONE;
     }
     // Check if any impulses have been reported - override twist
-    uint8_t pulses = track_impulses(eng->current_frame, eng->imp);
-    if (pulses)
+    gesture_event_t imp_ev = gesture_impulse_update(eng->imp, eng->current_frame);
+    if (imp_ev != GESTURE_NONE)
     {
-        // report based on how many impulses were counted
-        switch (pulses)
-        {
-        case 1: // single tap
-            eng->gest = GESTURE_SINGLE_TAP;
-            ESP_LOGI("ENGINE","REPORTING SINGLE TAP");
-            break;
-        case 2: // double tap
-            eng->gest = GESTURE_DOUBLE_TAP;
-            ESP_LOGI("ENGINE","REPORTING DOUBLE TAP");
-            break;
-        default: //shake
-            eng->gest = GESTURE_SHAKE;
-            ESP_LOGI("ENGINE","REPORTING SHAKE");
-            break;
-        };
-        // reset impulse tracking
-        reset_imp_train(eng->imp);
+        eng->gest = imp_ev;
+        char buff[20];
+        DecodeGesture(imp_ev, buff, sizeof(buff));
+        ESP_LOGI("ENGINE", "REPORTING %s", buff);
     }
 
     return GESTURE_OK;
