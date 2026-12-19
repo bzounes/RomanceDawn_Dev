@@ -46,12 +46,23 @@ typedef struct
     size_t size;
 } scene_t;
 
+typedef enum
+{
+    PATTERN_STATIC = 0, // Single LED distribution that does not change
+    PATTERN_DYNAMIC, // LED distribution changes, set during generation
+    PATTERN_PROCEDUAL, // LED distribution changes, set during run time
+    PATTERN_GRAVITY, // LED distribution changes with gravity
+    PATTERN_ROTATION, // LED distribution changes as rotation changes
+    PATTERN_TIME // LED distribution is dependent on time
+} pattern_type_t;
+
 typedef struct 
 {
     bool disp;
     uint8_t pdx;
     uint8_t pmax;
     scene_t *pat;
+    pattern_type_t pat_type;
 } pattern_t;
 
 typedef struct 

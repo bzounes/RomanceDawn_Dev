@@ -198,7 +198,14 @@ void LedTask(void *pvParameters)
                     flash.clr = &clr_flash;
                     break;
                 case TWIST_BRIGHTNESS:
-                    led_state.twist_mode = TWIST_TEMPO;
+                    if (led_state.pat->pat_type == PATTERN_STATIC)
+                    {
+                        led_state.twist_mode = TWIST_PALLETE;
+                    }
+                    else
+                    {
+                        led_state.twist_mode = TWIST_TEMPO;
+                    }
                     flash.t0 = esp_timer_get_time();
                     flash.active = true;
                     flash.clr = &brt_flash;
@@ -249,6 +256,7 @@ void LedTask(void *pvParameters)
                 k = expf(-5*t);
             }
         }
+        // TODO - Clean this up. Basically either display palette one after the other or all pixels are the same color. Would be cool to find a way to switch between. Currently only palette selection mode displays like this regardless of pattern
         if (led_state.twist_mode == TWIST_PALLETE)
         {         
             uint8_t cdx = 0;
@@ -276,7 +284,7 @@ void LedTask(void *pvParameters)
             clrOutput = ScaleBrightness(&clrOutput, led_state.brightness);
             scene_t temp_scene = led_state.pat->pat[led_state.pat->pdx];
             //ESP_LOGI("PATTERN","Pattern step: %d of %d",led_state.pat->pdx, led_state.pat->pmax );
-            if (pat_idx !=0) //TODO temporary fix - include in pattern description to refresh on each pattern step
+            if (led_state.pat->pat_type != PATTERN_STATIC) 
             {
                 led_strip_clear(strip);
             }

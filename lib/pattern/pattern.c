@@ -57,6 +57,7 @@ pattern_t *BuildChasePattern(void)
     output->pat = pat;
     output->pdx = 0;
     output->pmax = scene_count;
+    output->pat_type = PATTERN_DYNAMIC;
     return output;
 }
 
@@ -88,6 +89,7 @@ pattern_t *BuildFullPattern(void)
     output->pat = pat;
     output->pdx = 0;
     output->pmax = 1;
+    output->pat_type = PATTERN_STATIC;
     return output;
 }
 
@@ -124,5 +126,6 @@ pattern_t *BuildSegRotationCW(void)
     output->pat = pat;
     output->pdx = 0;
     output->pmax = scene_count;
+    output->pat_type = PATTERN_DYNAMIC;
     return output;
 }
