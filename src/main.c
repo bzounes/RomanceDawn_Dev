@@ -276,7 +276,10 @@ void LedTask(void *pvParameters)
             clrOutput = ScaleBrightness(&clrOutput, led_state.brightness);
             scene_t temp_scene = led_state.pat->pat[led_state.pat->pdx];
             //ESP_LOGI("PATTERN","Pattern step: %d of %d",led_state.pat->pdx, led_state.pat->pmax );
-            led_strip_clear(strip);
+            if (pat_idx !=0) //TODO temporary fix - include in pattern description to refresh on each pattern step
+            {
+                led_strip_clear(strip);
+            }
             for(uint8_t idx = 0; idx < temp_scene.size; idx++)
             { 
                 
