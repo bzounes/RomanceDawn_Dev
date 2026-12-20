@@ -129,3 +129,27 @@ pattern_t *BuildSegRotationCW(void)
     output->pat_type = PATTERN_DYNAMIC;
     return output;
 }
+
+pattern_t *GravityMap(void)
+{
+    uint8_t scene_count = 1;
+    scene_t *pat = malloc(scene_count *sizeof(scene_t));
+    if(pat == NULL)
+    {
+        return NULL;
+    }
+    //forward direction
+    scene_t temp_scene = {NULL, 1};
+    pat[0] = temp_scene;
+    pattern_t *output = malloc(sizeof(pattern_t));
+    if(output == NULL)
+    {
+        return NULL;
+    }
+    output->disp = true;
+    output->pat = pat;
+    output->pdx = 0;
+    output->pmax = scene_count;
+    output->pat_type = PATTERN_GRAVITY;
+    return output;
+}

@@ -21,7 +21,7 @@ import os
  
 from bleak import BleakClient, BleakScanner
  
-SAMPLE_SIZE = 44
+SAMPLE_SIZE = 45
 SIG_SUFFIX = "-0000-1000-8000-00805f9b34fb"  # standard (non-custom) UUIDs
  
  
@@ -37,7 +37,7 @@ def decode(data, has_seq=False, big_endian=False):
         data = data[2:]
     if not data or len(data) % SAMPLE_SIZE:
         raise ValueError(f"payload of {len(data)} bytes is not a multiple of {SAMPLE_SIZE}")
-    return seq, list(struct.iter_unpack(order + "q6h6f", data))
+    return seq, list(struct.iter_unpack(order + "q6h6fB", data))
  
  
 async def scan():

@@ -32,5 +32,6 @@ pattern_t *BuildChasePattern(void);
 pattern_t *BuildFullPattern(void);
 pattern_t *BuildSegRotationCW(void);
 //pattern_t *BuildSegRotationCCW(void);
+pattern_t *GravityMap(void);
 
 #endif 

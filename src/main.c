@@ -20,14 +20,17 @@
 #include "gestures_engine.h"
 #include <math.h>
 #include "pattern.h"
+#include "grav_map.h"
 
 #define SCHED_INTV 10 // wake every 5ms for 200 hz
 #define LED_REF 2 // release every 10 ms for 100 hz
 #define MPU_REF 2 // release every 20 ms for 50 hz
 #define PKT_SIZE 4
-#define PATTERN_COUNT 3
+#define PATTERN_COUNT 1
 
-#define IMU_STREAM 0
+#define IMU_STREAM 1
+#define LED_ENABLE 1
+#define GEST_ENABLE 1
 static SemaphoreHandle_t mpu_sem, led_sem; 
 
 const char TAG[] = "RENDER_TEST";
@@ -85,25 +88,27 @@ void LedTask(void *pvParameters)
             ESP_LOGI("led", "LED init on core %d", xPortGetCoreID());
         }
     // build patterns
-    pattern_t *full = BuildFullPattern();
-    pattern_t *chase = BuildChasePattern();
-    pattern_t *rot_cw = BuildSegRotationCW();
-    pattern_t *patt_arr[PATTERN_COUNT] = {full, chase, rot_cw};
+    //pattern_t *full = BuildFullPattern();
+    //pattern_t *chase = BuildChasePattern();
+    //pattern_t *rot_cw = BuildSegRotationCW();
+    pattern_t *map = GravityMap();
+    pattern_t *patt_arr[PATTERN_COUNT] = {map};
     uint8_t pat_idx = 0;
     // initalize state tracking
-    led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.15, 100000, 
+    led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.15, 5000000, 
                                 esp_timer_get_time(), patt_arr[pat_idx]};
     /*Palette Selection*/
     //const RGB (*pal)[PAL_SIZE(PARTY)] = &PARTY;
     /*----------------*/
     float divSize = 360.0/(led_state.palette.size);
+    gesture_engine_t eng_data;
     gesture_pos_tracker_t data;
     gesture_event_t gest;
     size_t pal_count = PaletteCount();
     float phase = 0;
     const RGB *startClr;
     const RGB *targClr;
-    RGB clrTarget;
+    RGB clrTarget = {255, 0, 0};
     //float brightness = 0.25;
     Flash flash = {esp_timer_get_time(), 500000, false, &clr_flash};
     //int64_t start_us, end_us;
@@ -112,9 +117,10 @@ void LedTask(void *pvParameters)
         xSemaphoreTake(led_sem, portMAX_DELAY);
         //start_us = esp_timer_get_time();
         //base layer
-        if (xQueueReceive(angleQueue, &data, 0) == pdPASS)
+        if (xQueueReceive(angleQueue, &eng_data, 0) == pdPASS && LED_ENABLE)
         {
-            if (!led_state.locked)
+            data = *eng_data.tpos;
+            if (!led_state.locked && GEST_ENABLE)
             {
                 switch (led_state.twist_mode)
                 {
@@ -169,10 +175,11 @@ void LedTask(void *pvParameters)
             }
         }
         // effect layer
-        if (xQueueReceive(eventQueue, &gest, 0) == pdPASS)
+        if (xQueueReceive(eventQueue, &gest, 0) == pdPASS && GEST_ENABLE)
         {
             if (gest == GESTURE_SINGLE_TAP)
             {
+                
                 flash.t0 = esp_timer_get_time();
                 flash.active = true;
                 ESP_LOGI("EFFECT LAYER", "STARTING FLASH");
@@ -186,9 +193,17 @@ void LedTask(void *pvParameters)
                     led_state.locked = true;
                     flash.clr = &lck_flash;
                 }
+                
             }
+            
             else if (gest == GESTURE_DOUBLE_TAP)
             {
+                if (led_state.pat->pdx == 0)
+                {
+                    led_state.pat->pdx = led_state.pat->pmax;
+                }
+                led_state.pat->pdx--;
+                
                 switch (led_state.twist_mode)
                 {
                 case TWIST_COLOR:
@@ -226,7 +241,8 @@ void LedTask(void *pvParameters)
                     ESP_LOGI("LED","Working on it");
                     break;
                 };
-            }
+                
+            }           
             else if (gest == GESTURE_SHAKE)
             {
                 if(!led_state.locked)
@@ -286,12 +302,25 @@ void LedTask(void *pvParameters)
             //ESP_LOGI("PATTERN","Pattern step: %d of %d",led_state.pat->pdx, led_state.pat->pmax );
             if (led_state.pat->pat_type != PATTERN_STATIC) 
             {
-                led_strip_clear(strip);
+                //set all LEDS to black but do not refresh
+                for (uint8_t idx = 0; idx < MAX_LED; idx++)
+                {
+                    led_strip_set_pixel(strip, idx, 0, 0, 0);
+                }
+                //led_strip_clear(strip);
             }
             for(uint8_t idx = 0; idx < temp_scene.size; idx++)
             { 
-                
+                if (led_state.pat->pat_type == PATTERN_GRAVITY)
+                {
+                    gesture_frame_t *frame = eng_data.current_frame;
+                    uint8_t ldx = calc_apex(frame->acce[0], frame->acce[1], frame->acce[2]);
+                    led_strip_set_pixel(strip, ldx, clrOutput.r, clrOutput.g, clrOutput.b);
+                }
+                else
+                {
                 led_strip_set_pixel(strip, temp_scene.active[idx], clrOutput.r, clrOutput.g, clrOutput.b);
+                }
             }
             uint64_t ct = esp_timer_get_time();
             if (esp_timer_get_time() - led_state.step_start >= led_state.tempo)
@@ -370,7 +399,7 @@ void MpuTask(void *pvParameters)
         // proccess data
         update_engine(&eng, &acce, &gyro, esp_timer_get_time());
         // Send copy of current position struct
-        if (xQueueSend(angleQueue, eng.tpos, pdMS_TO_TICKS(10)) != pdPASS)
+        if (xQueueSend(angleQueue, &eng, pdMS_TO_TICKS(10)) != pdPASS)
         {
             ESP_LOGI(TAG,"Message Queue is Full!");
         }
@@ -447,7 +476,7 @@ void app_main()
     mpu_sem = xSemaphoreCreateBinary();
     led_sem = xSemaphoreCreateBinary();
     // create message queue to send angle data to be rendered
-    angleQueue = xQueueCreate(5, sizeof(gesture_pos_tracker_t));
+    angleQueue = xQueueCreate(5, sizeof(gesture_engine_t));
     eventQueue = xQueueCreate(5, sizeof(gesture_event_t));
     // create mpu task
     BLEInit();
