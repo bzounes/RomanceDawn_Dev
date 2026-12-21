@@ -4,7 +4,21 @@
 // 12/3/2026
 //
 #include "led_control.h"
-#include <stdio.h>
+#include <stdlib.h>
+#include "esp_log.h"
+
+// Set, clear, toggle, and test one LED
+led_mask_t led_on(led_mask_t m, unsigned i)     { return (m |  (1ULL << i)); }
+led_mask_t led_off(led_mask_t m, unsigned i)    { return (m & ~(1ULL << i)); }
+led_mask_t led_toggle(led_mask_t m, unsigned i) { return (m ^  (1ULL << i)); }
+
+bool led_is_on(led_mask_t m, unsigned i) 
+{ 
+    ESP_LOGI("LED", "Shifting 0x%016" PRIx64 " right by %u", (uint64_t)m, i);
+    uint64_t o = m >> i;
+    ESP_LOGI("LED", "shifted: 0x%016" PRIx64, o);
+    return o & 1ULL;
+}
 
 RGB ScaleBrightness(const RGB *color, float scale)
 {
@@ -41,4 +55,23 @@ RGB RGBlend(RGB c1, RGB c2, uint8_t n)
     out.g = c1.g +(((int32_t)(c2.g - c1.g) * n) >> 8);
     out.b = c1.b +(((int32_t)(c2.b - c1.b) * n) >> 8);
     return out;
+}
+
+void DecodeLEDMap(led_map_t *led_map, led_mask_t leds)
+{
+    free(led_map->leds);          // free(NULL) is safe
+    led_map->leds = NULL;
+    led_map->size = 0;
+
+    leds &= LED_MASK_ALL;         // drop bits above MAX_LED
+    unsigned n = __builtin_popcountll(leds);
+    if (n == 0) return;
+
+    led_map->leds = malloc(n * sizeof(uint8_t));
+    if (!led_map->leds) return;
+
+    while (leds) {
+        led_map->leds[led_map->size++] = __builtin_ctzll(leds);
+        leds &= leds - 1;
+    }
 }

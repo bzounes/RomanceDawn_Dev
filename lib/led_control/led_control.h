@@ -79,9 +79,26 @@ typedef struct
     pattern_t *pat;
 } led_state_t;
 
+typedef uint64_t led_mask_t;
+
+typedef struct 
+{
+    uint8_t *leds;
+    size_t size;
+}led_map_t;
+
+#define LED_MASK_ALL ((1ULL << MAX_LED) - 1)   // low 60 bits set
+
 // prototypes
 RGB ScaleBrightness(const RGB *color, float scale);
 RGB lerp(const  RGB *start, const  RGB *end, float t);
 bool CompareRGB(const RGB *test, const RGB *target);
 RGB RGBlend(RGB c1, RGB c2, uint8_t n);
+void DecodeLEDMap(led_map_t *led_map, led_mask_t leds);
+
+// led decoding
+led_mask_t led_on(led_mask_t m, unsigned i);
+led_mask_t led_off(led_mask_t m, unsigned i);
+led_mask_t led_toggle(led_mask_t m, unsigned i);
+bool led_is_on(led_mask_t m, unsigned i);
 #endif

@@ -109,6 +109,7 @@ void LedTask(void *pvParameters)
     const RGB *startClr;
     const RGB *targClr;
     RGB clrTarget = {255, 0, 0};
+    led_map_t lmap = {NULL, 0};
     //float brightness = 0.25;
     Flash flash = {esp_timer_get_time(), 500000, false, &clr_flash};
     //int64_t start_us, end_us;
@@ -300,7 +301,7 @@ void LedTask(void *pvParameters)
             clrOutput = ScaleBrightness(&clrOutput, led_state.brightness);
             scene_t temp_scene = led_state.pat->pat[led_state.pat->pdx];
             //ESP_LOGI("PATTERN","Pattern step: %d of %d",led_state.pat->pdx, led_state.pat->pmax );
-            if (led_state.pat->pat_type != PATTERN_STATIC) 
+            if (led_state.pat->pat_type == PATTERN_DYNAMIC) 
             {
                 //set all LEDS to black but do not refresh
                 for (uint8_t idx = 0; idx < MAX_LED; idx++)
@@ -314,8 +315,25 @@ void LedTask(void *pvParameters)
                 if (led_state.pat->pat_type == PATTERN_GRAVITY)
                 {
                     gesture_frame_t *frame = eng_data.current_frame;
-                    uint8_t ldx = calc_apex(frame->acce[0], frame->acce[1], frame->acce[2]);
-                    led_strip_set_pixel(strip, ldx, clrOutput.r, clrOutput.g, clrOutput.b);
+                    if(frame != NULL)
+                    {
+                        if((!led_state.locked) && (fabsf(frame->amag) <= 1.1))
+                        {
+                                            //set all LEDS to black but do not refresh
+                            for (uint8_t idx = 0; idx < MAX_LED; idx++)
+                            {
+                                led_strip_set_pixel(strip, idx, 0, 0, 0);
+                            }
+                            led_mask_t lmask = calc_in_range(frame->acce[0], frame->acce[1], frame->acce[2], 1);
+                            ESP_LOGI(TAG, "Using Mask 0x%016" PRIx64, lmask);
+                            DecodeLEDMap(&lmap, lmask);
+                            ESP_LOGI(TAG,"LEDS: %d", lmap.size);
+                            for (uint8_t jdx = 0; jdx < lmap.size; jdx++)
+                            {
+                                led_strip_set_pixel(strip, lmap.leds[jdx], clrOutput.r, clrOutput.g, clrOutput.b);
+                            }
+                        }
+                    }
                 }
                 else
                 {

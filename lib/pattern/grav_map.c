@@ -6,6 +6,7 @@
 
 #include "grav_map.h"
 #include <math.h>
+#include "esp_log.h"
 
 uint8_t calc_apex(const float x, const float y, const float z)
 {
@@ -22,4 +23,25 @@ uint8_t calc_apex(const float x, const float y, const float z)
         } 
     }
     return choice;
+}
+
+led_mask_t calc_in_range(const float x, const float y, const float z, float range)
+{
+    led_mask_t output = 0;
+    output &= LED_MASK_ALL; //Initalize all off
+    ESP_LOGI("GRAV","Verify: 0x%016" PRIx64, output);
+    uint8_t choice = calc_apex(x,y,z);
+    //iterate through map to find smallest distance within a range
+    for (unsigned idx = 0; idx < MAX_LED; idx++)
+    {
+        float dist = sqrt(powf(LED_GRAVITY[choice][0] - LED_GRAVITY[idx][0],2) + powf(LED_GRAVITY[choice][1] - LED_GRAVITY[idx][1],2) + powf(LED_GRAVITY[choice][2] - LED_GRAVITY[idx][2],2));
+        if(dist < range)
+        {
+            ESP_LOGI("GRAV","Turning on LED: %u", idx);
+            output = led_on(output, idx);
+        } 
+        
+    }
+    ESP_LOGI("GRAV","Returning: 0x%016" PRIx64, output);
+    return output;
 }
