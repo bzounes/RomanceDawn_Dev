@@ -21,6 +21,7 @@
 #include <math.h>
 #include "pattern.h"
 #include "grav_map.h"
+#include "esp_random.h"
 
 #define SCHED_INTV 10 // wake every 5ms for 200 hz
 #define LED_REF 2 // release every 10 ms for 100 hz
@@ -28,7 +29,7 @@
 #define PKT_SIZE 4
 #define PATTERN_COUNT 1
 
-#define IMU_STREAM 1
+#define IMU_STREAM 0
 #define LED_ENABLE 1
 #define GEST_ENABLE 1
 static SemaphoreHandle_t mpu_sem, led_sem; 
@@ -91,8 +92,17 @@ void LedTask(void *pvParameters)
     //pattern_t *full = BuildFullPattern();
     //pattern_t *chase = BuildChasePattern();
     //pattern_t *rot_cw = BuildSegRotationCW();
-    pattern_t *map = GravityMap();
-    pattern_t *patt_arr[PATTERN_COUNT] = {map};
+    //pattern_t *map = GravityMap();
+    pattern_t *fire = BuildFire();
+    if (fire == NULL)
+    {
+        while(true)
+        {
+            ESP_LOGI(TAG,"Failed to build fire patter");
+            vTaskDelay(pdTICKS_TO_MS(1000));
+        }
+    }
+    pattern_t *patt_arr[PATTERN_COUNT] = {fire};
     uint8_t pat_idx = 0;
     // initalize state tracking
     led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.15, 5000000, 
@@ -101,15 +111,15 @@ void LedTask(void *pvParameters)
     //const RGB (*pal)[PAL_SIZE(PARTY)] = &PARTY;
     /*----------------*/
     float divSize = 360.0/(led_state.palette.size);
-    gesture_engine_t eng_data;
-    gesture_pos_tracker_t data;
+    gesture_engine_t eng_data ={0};
+    gesture_pos_tracker_t data = {0};
     gesture_event_t gest;
     size_t pal_count = PaletteCount();
     float phase = 0;
     const RGB *startClr;
     const RGB *targClr;
     RGB clrTarget = {255, 0, 0};
-    led_map_t lmap = {NULL, 0};
+    //led_map_t lmap = {NULL, 0};
     //float brightness = 0.25;
     Flash flash = {esp_timer_get_time(), 500000, false, &clr_flash};
     //int64_t start_us, end_us;
@@ -295,12 +305,6 @@ void LedTask(void *pvParameters)
         }
         else
         {
-            //blend
-            RGB clrOutput = RGBlend(clrTarget, *flash.clr, k*255);
-            //scale color
-            clrOutput = ScaleBrightness(&clrOutput, led_state.brightness);
-            scene_t temp_scene = led_state.pat->pat[led_state.pat->pdx];
-            //ESP_LOGI("PATTERN","Pattern step: %d of %d",led_state.pat->pdx, led_state.pat->pmax );
             if (led_state.pat->pat_type == PATTERN_DYNAMIC) 
             {
                 ResetLED(strip);
@@ -308,11 +312,44 @@ void LedTask(void *pvParameters)
             if (led_state.pat->pat_type == PATTERN_GRAVITY)
             {
                 gesture_frame_t *frame = eng_data.current_frame;
-                if(frame != NULL)
+                if(eng_data.current_frame != NULL)
                 {
                     if(fabsf(frame->amag) <= 1.1)
                     {
                         ResetLED(strip);
+                        fire_param_t *params = (fire_param_t *)led_state.pat->params;
+                        // calc upper range
+                        led_mask_t umask = calc_in_range(frame->acce[0], frame->acce[1], frame->acce[2], params->upper);
+                        //calc mid range
+                        led_mask_t mmask = calc_within_range(frame->acce[0], frame->acce[1], frame->acce[2], params->upper, params->mid);
+                        // calc lower range
+                        led_mask_t lmask = calc_out_range(frame->acce[0], frame->acce[1], frame->acce[2], params->mid);
+                        led_map_t umap, mmap, lmap;
+                        DecodeLEDMap(&umap,umask);
+                        DecodeLEDMap(&mmap, mmask);
+                        DecodeLEDMap(&lmap, lmask);
+                        // set upper leds + roll for crackle on individual led
+                        for (uint8_t udx = 0; udx < umap.size; udx++)
+                        {
+                            RGB uclr = roll_random_float(params->crackle) ? RGBlend(params->uc, params->cc, esp_random() % 100) : params->uc;
+                            uclr = ScaleBrightness(&uclr, led_state.brightness);
+                            led_strip_set_pixel(strip, umap.leds[udx], uclr.r, uclr.g, uclr.b);
+                        }
+                        // set middle leds + roll for crackle on indvididual led
+                        for (uint8_t mdx = 0; mdx < mmap.size; mdx++)
+                        {
+                            RGB mclr = roll_random_float(params->crackle) ? RGBlend(params->mc, params->uc, esp_random() % 100) : params->mc;
+                            mclr = ScaleBrightness(&mclr, led_state.brightness);
+                            led_strip_set_pixel(strip, mmap.leds[mdx], mclr.r, mclr.g, mclr.b);
+                        }
+                        //set lower leds
+                        for (uint8_t ldx = 0; ldx < lmap.size; ldx++)
+                        {
+                            RGB lclr = roll_random_float(params->crackle) ? RGBlend(params->lc, params->mc, esp_random() % 100) : params->lc;
+                            lclr = ScaleBrightness(&lclr, led_state.brightness);
+                            led_strip_set_pixel(strip, lmap.leds[ldx], lclr.r, lclr.g, lclr.b);
+                        }                          
+                        /*
                         led_mask_t lmask = calc_in_range(frame->acce[0], frame->acce[1], frame->acce[2], 1);
                         ESP_LOGI(TAG, "Using Mask 0x%016" PRIx64, lmask);
                         DecodeLEDMap(&lmap, lmask);
@@ -321,11 +358,18 @@ void LedTask(void *pvParameters)
                         {
                             led_strip_set_pixel(strip, lmap.leds[jdx], clrOutput.r, clrOutput.g, clrOutput.b);
                         }
+                        */
                     }
                 }
             }
             else
             {
+                //blend
+                RGB clrOutput = RGBlend(clrTarget, *flash.clr, k*255);
+                //scale color
+                clrOutput = ScaleBrightness(&clrOutput, led_state.brightness);
+                scene_t temp_scene = led_state.pat->pat[led_state.pat->pdx];
+                //ESP_LOGI("PATTERN","Pattern step: %d of %d",led_state.pat->pdx, led_state.pat->pmax );
                 for(uint8_t idx = 0; idx < temp_scene.size; idx++)
                 { 
                     led_strip_set_pixel(strip, temp_scene.active[idx], clrOutput.r, clrOutput.g, clrOutput.b);
@@ -386,7 +430,7 @@ void MpuTask(void *pvParameters)
     int64_t rStart_us;
     uint8_t counter = 0;
     // initialize gesture engine
-    gesture_engine_t eng;
+    gesture_engine_t eng = {NULL, GESTURE_NONE, NULL, NULL, NULL};
     char buff[20];
     if(init_gesture_engine(&eng) != GESTURE_OK)
     {

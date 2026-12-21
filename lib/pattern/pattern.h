@@ -28,10 +28,22 @@
 #define LED_S8_START 53
 #define LED_S8_END 59
 
+typedef struct
+{
+    float upper; // Upper range
+    float mid; // Middle range
+    RGB uc; // upper color
+    RGB mc; // middle color
+    RGB lc; // lower color
+    RGB cc; // crackle color
+    float crackle; // crackle frequency
+} fire_param_t;
+
 pattern_t *BuildChasePattern(void);
 pattern_t *BuildFullPattern(void);
 pattern_t *BuildSegRotationCW(void);
 //pattern_t *BuildSegRotationCCW(void);
 pattern_t *GravityMap(void);
+pattern_t *BuildFire(void);
 
 #endif 

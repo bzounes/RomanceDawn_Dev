@@ -75,6 +75,8 @@ static const float LED_GRAVITY[MAX_LED][3] = {
 
 uint8_t calc_apex(const float x, const float y, const float z);
 led_mask_t calc_in_range(const float x, const float y, const float z, float range);
+led_mask_t calc_out_range(const float x, const float y, const float z, float range);
+led_mask_t calc_within_range(const float x, const float y, const float z, float upper, float lower);
 
 
 #endif

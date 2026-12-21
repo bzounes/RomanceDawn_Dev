@@ -6,6 +6,7 @@
 #include "led_control.h"
 #include <stdlib.h>
 #include "esp_log.h"
+#include "esp_random.h"
 
 // Set, clear, toggle, and test one LED
 led_mask_t led_on(led_mask_t m, unsigned i)     { return (m |  (1ULL << i)); }
@@ -82,4 +83,9 @@ void ResetLED(led_strip_handle_t strip)
     {
         led_strip_set_pixel(strip, idx, 0, 0, 0);
     }
+}
+
+bool roll_random_float(float x)
+{
+    return ((float)esp_random() / (float)UINT32_MAX < x);
 }

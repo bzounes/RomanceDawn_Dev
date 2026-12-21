@@ -58,6 +58,7 @@ pattern_t *BuildChasePattern(void)
     output->pdx = 0;
     output->pmax = scene_count;
     output->pat_type = PATTERN_DYNAMIC;
+    output->params = NULL;
     return output;
 }
 
@@ -90,6 +91,7 @@ pattern_t *BuildFullPattern(void)
     output->pdx = 0;
     output->pmax = 1;
     output->pat_type = PATTERN_STATIC;
+    output->params = NULL;
     return output;
 }
 
@@ -127,6 +129,7 @@ pattern_t *BuildSegRotationCW(void)
     output->pdx = 0;
     output->pmax = scene_count;
     output->pat_type = PATTERN_DYNAMIC;
+    output->params = NULL;
     return output;
 }
 
@@ -151,5 +154,59 @@ pattern_t *GravityMap(void)
     output->pdx = 0;
     output->pmax = scene_count;
     output->pat_type = PATTERN_GRAVITY;
+    output->params = NULL;
+    return output;
+}
+
+pattern_t *BuildFire(void)
+{
+    uint8_t scene_count = 1;
+    scene_t *pat = malloc(scene_count*sizeof(scene_t));
+    if (pat == NULL)
+    {
+        return NULL;
+    }
+    //all LEDs are active
+    uint8_t *arr = malloc(MAX_LED*sizeof(scene_t));
+    if (arr == NULL)
+    {
+        return NULL;
+    }
+    //populate
+    for(uint8_t idx = 0; idx < MAX_LED; idx++)
+    {
+        arr[idx] = idx;
+    }
+    pat->active = arr;
+    pat->size = MAX_LED;
+    // This pattern is paramater and gravity driven. Create parameters
+    fire_param_t *params = malloc(sizeof(fire_param_t));
+    if (params == NULL)
+    {
+        return NULL;
+    }
+    // 3 segments range within apex - lower is less than mid
+    RGB upper_color = {255,150,0};
+    RGB mid_color = {255,72,0};
+    RGB low_color = {192, 16, 0};
+    RGB crackle_color = {255, 255, 255};
+    params->upper = 1.0;
+    params->mid = 1.5;
+    params->uc = upper_color;
+    params->mc = mid_color;
+    params->lc = low_color;
+    params->cc = crackle_color;
+    params->crackle = 0.2;
+    pattern_t *output = malloc(sizeof(pattern_t));
+    if(output == NULL)
+    {
+        return NULL;
+    }
+    output->disp = true;
+    output->pat = pat;
+    output->pdx = 0;
+    output->pmax = scene_count;
+    output->pat_type = PATTERN_GRAVITY;
+    output->params = (void *)params;
     return output;
 }

@@ -64,6 +64,7 @@ typedef struct
     uint8_t pmax;
     scene_t *pat;
     pattern_type_t pat_type;
+    void *params; // optional paramters used for some patterns
 } pattern_t;
 
 typedef struct 
@@ -103,4 +104,5 @@ led_mask_t led_off(led_mask_t m, unsigned i);
 led_mask_t led_toggle(led_mask_t m, unsigned i);
 bool led_is_on(led_mask_t m, unsigned i);
 void ResetLED(led_strip_handle_t strip);
+bool roll_random_float(float x);
 #endif
