@@ -7,6 +7,7 @@
 #define LED_CONTROL_H
 
 #include <inttypes.h>
+#include "led_strip.h"
 #define LED_PIN 15
 #define MAX_LED 60
 
@@ -101,4 +102,5 @@ led_mask_t led_on(led_mask_t m, unsigned i);
 led_mask_t led_off(led_mask_t m, unsigned i);
 led_mask_t led_toggle(led_mask_t m, unsigned i);
 bool led_is_on(led_mask_t m, unsigned i);
+void ResetLED(led_strip_handle_t strip);
 #endif

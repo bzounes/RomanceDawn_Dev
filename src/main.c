@@ -303,41 +303,32 @@ void LedTask(void *pvParameters)
             //ESP_LOGI("PATTERN","Pattern step: %d of %d",led_state.pat->pdx, led_state.pat->pmax );
             if (led_state.pat->pat_type == PATTERN_DYNAMIC) 
             {
-                //set all LEDS to black but do not refresh
-                for (uint8_t idx = 0; idx < MAX_LED; idx++)
-                {
-                    led_strip_set_pixel(strip, idx, 0, 0, 0);
-                }
-                //led_strip_clear(strip);
+                ResetLED(strip);
             }
-            for(uint8_t idx = 0; idx < temp_scene.size; idx++)
-            { 
-                if (led_state.pat->pat_type == PATTERN_GRAVITY)
+            if (led_state.pat->pat_type == PATTERN_GRAVITY)
+            {
+                gesture_frame_t *frame = eng_data.current_frame;
+                if(frame != NULL)
                 {
-                    gesture_frame_t *frame = eng_data.current_frame;
-                    if(frame != NULL)
+                    if(fabsf(frame->amag) <= 1.1)
                     {
-                        if((!led_state.locked) && (fabsf(frame->amag) <= 1.1))
+                        ResetLED(strip);
+                        led_mask_t lmask = calc_in_range(frame->acce[0], frame->acce[1], frame->acce[2], 1);
+                        ESP_LOGI(TAG, "Using Mask 0x%016" PRIx64, lmask);
+                        DecodeLEDMap(&lmap, lmask);
+                        ESP_LOGI(TAG,"LEDS: %d", lmap.size);
+                        for (uint8_t jdx = 0; jdx < lmap.size; jdx++)
                         {
-                                            //set all LEDS to black but do not refresh
-                            for (uint8_t idx = 0; idx < MAX_LED; idx++)
-                            {
-                                led_strip_set_pixel(strip, idx, 0, 0, 0);
-                            }
-                            led_mask_t lmask = calc_in_range(frame->acce[0], frame->acce[1], frame->acce[2], 1);
-                            ESP_LOGI(TAG, "Using Mask 0x%016" PRIx64, lmask);
-                            DecodeLEDMap(&lmap, lmask);
-                            ESP_LOGI(TAG,"LEDS: %d", lmap.size);
-                            for (uint8_t jdx = 0; jdx < lmap.size; jdx++)
-                            {
-                                led_strip_set_pixel(strip, lmap.leds[jdx], clrOutput.r, clrOutput.g, clrOutput.b);
-                            }
+                            led_strip_set_pixel(strip, lmap.leds[jdx], clrOutput.r, clrOutput.g, clrOutput.b);
                         }
                     }
                 }
-                else
-                {
-                led_strip_set_pixel(strip, temp_scene.active[idx], clrOutput.r, clrOutput.g, clrOutput.b);
+            }
+            else
+            {
+                for(uint8_t idx = 0; idx < temp_scene.size; idx++)
+                { 
+                    led_strip_set_pixel(strip, temp_scene.active[idx], clrOutput.r, clrOutput.g, clrOutput.b);
                 }
             }
             uint64_t ct = esp_timer_get_time();

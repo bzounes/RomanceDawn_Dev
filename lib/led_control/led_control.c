@@ -75,3 +75,11 @@ void DecodeLEDMap(led_map_t *led_map, led_mask_t leds)
         leds &= leds - 1;
     }
 }
+
+void ResetLED(led_strip_handle_t strip)
+{
+    for (uint8_t idx = 0; idx < MAX_LED; idx++)
+    {
+        led_strip_set_pixel(strip, idx, 0, 0, 0);
+    }
+}
