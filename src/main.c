@@ -27,7 +27,7 @@
 #define LED_REF 2 // release every 10 ms for 100 hz
 #define MPU_REF 2 // release every 20 ms for 50 hz
 #define PKT_SIZE 4
-#define PATTERN_COUNT 2
+#define PATTERN_COUNT 3
 
 #define IMU_STREAM 0
 #define LED_ENABLE 1
@@ -91,15 +91,16 @@ void LedTask(void *pvParameters)
     // build patterns
     pattern_t *full = BuildFullPattern();
     pattern_t *fire = BuildFire();
-    if (fire == NULL)
+    pattern_t *soft = BuildSoft();
+    if (fire == NULL || full == NULL || soft == NULL)
     {
         while(true)
         {
-            ESP_LOGI(TAG,"Failed to build fire patter");
+            ESP_LOGI(TAG,"Failed to build all patterns");
             vTaskDelay(pdTICKS_TO_MS(1000));
         }
     }
-    pattern_t *patt_arr[PATTERN_COUNT] = {full, fire};
+    pattern_t *patt_arr[PATTERN_COUNT] = {full, fire, soft};
     uint8_t pat_idx = 0;
     // initalize state tracking
     led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.15, 5000000, 
@@ -151,6 +152,19 @@ void LedTask(void *pvParameters)
                         }
                         clrTarget = lerp(startClr, targClr, phase);
                         break;
+                    case PNAME_SOFT:
+                        led_state.clr = (int)(data.pos/((soft_param_t *)led_state.pat->params)->divsize);
+                        phase = (data.pos / ((soft_param_t *)led_state.pat->params)->divsize) - led_state.clr;
+                        startClr = &(((soft_param_t *)led_state.pat->params)->pal.pal[led_state.clr]);
+                        if (led_state.clr >= ((soft_param_t *)led_state.pat->params)->pal.size - 1)
+                        {
+                            targClr = &(((soft_param_t *)led_state.pat->params)->pal.pal[0]);
+                        }
+                        else
+                        {
+                            targClr =  &(((soft_param_t *)led_state.pat->params)->pal.pal[led_state.clr + 1]);
+                        }
+                        clrTarget = lerp(startClr, targClr, phase);
                     default:
                         //TODO
                         break;
@@ -195,12 +209,22 @@ void LedTask(void *pvParameters)
                     }
                     break;
                 case TWIST_PALLETE: // TODO decide to remove or limit palette based on pattern
-                    led_state.pal_idx = (int)(data.pos/(360.0/(float)pal_count));
-                    led_state.palette = GetPalette(led_state.pal_idx);
-                    divSize = 360.0/(led_state.palette.size);
-                    //ESP_LOGI(TAG,"Selected Palette Index: %d, Palette Size: %d, Div Size: %.2f", led_state.pal_idx, led_state.palette.size, divSize);
-                    break;
-                    
+                    switch(led_state.pat->name)
+                    {
+                    case PNAME_FULL:
+                        led_state.pal_idx = (int)(data.pos/(360.0/(float)pal_count));
+                        led_state.palette = GetPalette(led_state.pal_idx);
+                        divSize = 360.0/(led_state.palette.size);
+                        //ESP_LOGI(TAG,"Selected Palette Index: %d, Palette Size: %d, Div Size: %.2f", led_state.pal_idx, led_state.palette.size, divSize);
+                        break;
+                    case PNAME_SOFT:
+                        led_state.pal_idx = (int)(data.pos/(360.0/2.0f));
+                        ((soft_param_t *)led_state.pat->params)->pal = GetPalette(64 + led_state.pal_idx);
+                        break;
+                    default:
+                        break;
+                    }
+                    break;               
                 default:
                     ESP_LOGI("LED","Working on it");
                     break;
@@ -311,17 +335,29 @@ void LedTask(void *pvParameters)
             RGB tmp;
             for(uint8_t idx = 0; idx < MAX_LED; idx++)
             {
-                tmp = led_state.palette.pal[cdx++];
+                switch (led_state.pat->name)
+                {
+                case PNAME_SOFT:
+                    tmp = ((soft_param_t *)led_state.pat->params)->pal.pal[cdx++];
+                    if (cdx == ((soft_param_t *)led_state.pat->params)->pal.size)
+                    {
+                        cdx = 0;
+                    }
+                    break;
+                default:
+                    tmp = led_state.palette.pal[cdx++];
+                    if (cdx == led_state.palette.size)
+                    {
+                        cdx = 0;
+                    }
+                    break;
+                }
                 if (flash.active)
                 {
                     tmp = RGBlend(tmp, *flash.clr, k*255);
                 }
                 tmp = ScaleBrightness(&tmp, led_state.brightness);
                 led_strip_set_pixel(strip, idx, tmp.r, tmp.g, tmp.b);
-                if (cdx == led_state.palette.size)
-                {
-                    cdx = 0;
-                }
             } 
         }
         else
@@ -382,7 +418,7 @@ void LedTask(void *pvParameters)
             }
             else // PATTERN_STATIC
             {
-                if (led_state.pat->name == PNAME_FULL)
+                if (led_state.pat->name == PNAME_FULL || led_state.pat->name == PNAME_SOFT)
                 {
                     //blend
                     RGB clrOutput = clrTarget;

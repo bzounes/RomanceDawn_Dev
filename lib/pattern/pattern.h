@@ -44,7 +44,8 @@ typedef struct
 
 typedef struct 
 {
-    palette_t *pal;
+    palette_t pal;
+    float divsize;
 }soft_param_t;
 
 

@@ -133,12 +133,20 @@ pattern_t *BuildSoft(void)
     {
         return NULL;
     }
+    soft_param_t *params = malloc(sizeof(soft_param_t));
+    if (params == NULL)
+    {
+        return NULL;
+    }
+    params->pal = GetPalette(64);
+    params->divsize = 360.0/params->pal.size;
     output->disp = true;
     output->pat = pat;
     output->pdx = 0;
     output->pmax = 1;
     output->pat_type = PATTERN_STATIC;
     output->params = NULL;
+    output->params = (void *)params;
     output->name = PNAME_SOFT;
     return output;
 }

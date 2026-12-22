@@ -84,6 +84,10 @@ static const palette_t PALETTES[] = {
     PAL_ENTRY(ROSE_GOLD),
     PAL_ENTRY(TOXIC),
     PAL_ENTRY(ICE),                 // 63
+
+    // -- Whites --
+    PAL_ENTRY(WARMWHITE),
+    PAL_ENTRY(COOLWHITE),           // 65
 };
 
 #define PALETTE_COUNT (sizeof(PALETTES) / sizeof(PALETTES[0]))
