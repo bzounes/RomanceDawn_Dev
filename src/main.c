@@ -27,7 +27,7 @@
 #define LED_REF 2 // release every 10 ms for 100 hz
 #define MPU_REF 2 // release every 20 ms for 50 hz
 #define PKT_SIZE 4
-#define PATTERN_COUNT 1
+#define PATTERN_COUNT 2
 
 #define IMU_STREAM 0
 #define LED_ENABLE 1
@@ -89,10 +89,7 @@ void LedTask(void *pvParameters)
             ESP_LOGI("led", "LED init on core %d", xPortGetCoreID());
         }
     // build patterns
-    //pattern_t *full = BuildFullPattern();
-    //pattern_t *chase = BuildChasePattern();
-    //pattern_t *rot_cw = BuildSegRotationCW();
-    //pattern_t *map = GravityMap();
+    pattern_t *full = BuildFullPattern();
     pattern_t *fire = BuildFire();
     if (fire == NULL)
     {
@@ -102,7 +99,7 @@ void LedTask(void *pvParameters)
             vTaskDelay(pdTICKS_TO_MS(1000));
         }
     }
-    pattern_t *patt_arr[PATTERN_COUNT] = {fire};
+    pattern_t *patt_arr[PATTERN_COUNT] = {full, fire};
     uint8_t pat_idx = 0;
     // initalize state tracking
     led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.15, 5000000, 
@@ -137,19 +134,27 @@ void LedTask(void *pvParameters)
                 switch (led_state.twist_mode)
                 {
                 case TWIST_COLOR:
-                    led_state.clr = (int)(data.pos/divSize);
-                    phase = (data.pos / divSize) - led_state.clr;
-                    //ESP_LOGI(TAG,"MPU Data Received - Sel: %d, Phase: %.2f, div size: %.2f", led_state.clr, phase, divSize);
-                    startClr = &(led_state.palette.pal)[led_state.clr];
-                    if (led_state.clr >= led_state.palette.size - 1)
+                    switch (led_state.pat->name)
                     {
-                        targClr = &(led_state.palette.pal)[0];
+                    case PNAME_FULL:
+                        led_state.clr = (int)(data.pos/divSize);
+                        phase = (data.pos / divSize) - led_state.clr;
+                        //ESP_LOGI(TAG,"MPU Data Received - Sel: %d, Phase: %.2f, div size: %.2f", led_state.clr, phase, divSize);
+                        startClr = &(led_state.palette.pal)[led_state.clr];
+                        if (led_state.clr >= led_state.palette.size - 1)
+                        {
+                            targClr = &(led_state.palette.pal)[0];
+                        }
+                        else
+                        {
+                            targClr = &(led_state.palette.pal)[led_state.clr + 1];
+                        }
+                        clrTarget = lerp(startClr, targClr, phase);
+                        break;
+                    default:
+                        //TODO
+                        break;
                     }
-                    else
-                    {
-                        targClr = &(led_state.palette.pal)[led_state.clr + 1];
-                    }
-                    clrTarget = lerp(startClr, targClr, phase);
                     break;
                 case TWIST_BRIGHTNESS:
                     led_state.brightness += data.rot.angle/720.0f;
@@ -163,17 +168,33 @@ void LedTask(void *pvParameters)
                     }
                     break;
                 case TWIST_TEMPO:
-                    led_state.tempo += (uint64_t)data.rot.angle*1000;
-                    if(led_state.tempo > 10000000)
+                    switch (led_state.pat->name)
                     {
-                        led_state.tempo = 10000000;
-                    }
-                    else if (led_state.tempo < 30000)
-                    {
-                        led_state.tempo = 30000;
+                        case PNAME_FIRE:
+                            ((fire_param_t *)led_state.pat->params)->period += (uint16_t)data.rot.angle;
+                            if (((fire_param_t *)led_state.pat->params)->period > 10000)
+                            {
+                                ((fire_param_t *)led_state.pat->params)->period = 10000;
+                            }
+                            else if (((fire_param_t *)led_state.pat->params)->period < 50)
+                            {
+                                ((fire_param_t *)led_state.pat->params)->period = 50;
+                            }
+                            break;
+                        default:
+                            led_state.tempo += (uint64_t)data.rot.angle*1000;
+                            if(led_state.tempo > 10000000)
+                            {
+                                led_state.tempo = 10000000;
+                            }
+                            else if (led_state.tempo < 30000)
+                            {
+                                led_state.tempo = 30000;
+                            }
+                            break;
                     }
                     break;
-                case TWIST_PALLETE:
+                case TWIST_PALLETE: // TODO decide to remove or limit palette based on pattern
                     led_state.pal_idx = (int)(data.pos/(360.0/(float)pal_count));
                     led_state.palette = GetPalette(led_state.pal_idx);
                     divSize = 360.0/(led_state.palette.size);
@@ -206,8 +227,7 @@ void LedTask(void *pvParameters)
                     flash.clr = &lck_flash;
                 }
                 
-            }
-            
+            }           
             else if (gest == GESTURE_DOUBLE_TAP)
             {
                 if (led_state.pat->pdx == 0)
@@ -310,69 +330,74 @@ void LedTask(void *pvParameters)
             {
                 ResetLED(strip);
             }
-            if (led_state.pat->pat_type == PATTERN_GRAVITY)
+            else if (led_state.pat->pat_type == PATTERN_GRAVITY)
             {
                 gesture_frame_t *frame = eng_data.current_frame;
                 if(eng_data.current_frame != NULL)
                 {
                     if(fabsf(frame->amag) <= 1.1)
                     {
-                        ResetLED(strip);
-                        fire_param_t *params = (fire_param_t *)led_state.pat->params;
-                        float dist;
-                        RGB fclr;
-                        float upper_thresh = params->upper + params->mag*sin((2*3.14)*(cycle_counter)/params->period);
-                        float mid_thresh = params->mid + params->mag*sin((2*3.14)*(cycle_counter)/params->period);
-                        // batch calculate distance from apex
-                        for (uint8_t ldx = 0; ldx < MAX_LED; ldx++)
+                        if (led_state.pat->name == PNAME_FIRE)
                         {
-                            dist = calc_grav_distance(frame->acce[0], frame->acce[1], frame->acce[2], ldx);
-                            if (dist <= upper_thresh)
+                            ResetLED(strip);
+                            fire_param_t *params = (fire_param_t *)led_state.pat->params;
+                            float dist;
+                            RGB fclr;
+                            float upper_thresh = params->upper + params->mag*sin((2*3.14)*(cycle_counter)/params->period);
+                            float mid_thresh = params->mid + params->mag*sin((2*3.14)*(cycle_counter)/params->period);
+                            // batch calculate distance from apex
+                            for (uint8_t ldx = 0; ldx < MAX_LED; ldx++)
                             {
-                                fclr = roll_random_float(params->crackle) ? RGBlend(params->uc, params->cc, esp_random() % 100) : params->uc;
-                                fclr = ScaleBrightness(&fclr, led_state.brightness);
-                            }
-                            else if (dist <= mid_thresh && dist > upper_thresh)
-                            {
-                                fclr = params->mc;
-                                fclr = ScaleBrightness(&fclr, led_state.brightness);
-                            }
-                            else
-                            {     
-                                fclr = params->lc;
-                                fclr = ScaleBrightness(&fclr, led_state.brightness);
-                            }
-                            led_strip_set_pixel(strip, ldx, fclr.r, fclr.g, fclr.b);
-                            cycle_counter++;
-                            if (cycle_counter == params->period)
-                            {
-                                cycle_counter = 0;
+                                dist = calc_grav_distance(frame->acce[0], frame->acce[1], frame->acce[2], ldx);
+                                if (dist <= upper_thresh)
+                                {
+                                    fclr = roll_random_float(params->crackle) ? RGBlend(params->uc, params->cc, esp_random() % 100) : params->uc;
+                                    fclr = ScaleBrightness(&fclr, led_state.brightness);
+                                }
+                                else if (dist <= mid_thresh && dist > upper_thresh)
+                                {
+                                    fclr = params->mc;
+                                    fclr = ScaleBrightness(&fclr, led_state.brightness);
+                                }
+                                else
+                                {     
+                                    fclr = params->lc;
+                                    fclr = ScaleBrightness(&fclr, led_state.brightness);
+                                }
+                                //if flash active
+                                if (flash.active)
+                                {
+                                    fclr = RGBlend(fclr, *flash.clr, k*255);
+                                }
+                                led_strip_set_pixel(strip, ldx, fclr.r, fclr.g, fclr.b);
+                                cycle_counter++;
+                                if (cycle_counter == params->period)
+                                {
+                                    cycle_counter = 0;
+                                }
                             }
                         }                        
-                        /*
-                        led_mask_t lmask = calc_in_range(frame->acce[0], frame->acce[1], frame->acce[2], 1);
-                        ESP_LOGI(TAG, "Using Mask 0x%016" PRIx64, lmask);
-                        DecodeLEDMap(&lmap, lmask);
-                        ESP_LOGI(TAG,"LEDS: %d", lmap.size);
-                        for (uint8_t jdx = 0; jdx < lmap.size; jdx++)
-                        {
-                            led_strip_set_pixel(strip, lmap.leds[jdx], clrOutput.r, clrOutput.g, clrOutput.b);
-                        }
-                        */
                     }
                 }
             }
-            else
+            else // PATTERN_STATIC
             {
-                //blend
-                RGB clrOutput = RGBlend(clrTarget, *flash.clr, k*255);
-                //scale color
-                clrOutput = ScaleBrightness(&clrOutput, led_state.brightness);
-                scene_t temp_scene = led_state.pat->pat[led_state.pat->pdx];
-                //ESP_LOGI("PATTERN","Pattern step: %d of %d",led_state.pat->pdx, led_state.pat->pmax );
-                for(uint8_t idx = 0; idx < temp_scene.size; idx++)
-                { 
-                    led_strip_set_pixel(strip, temp_scene.active[idx], clrOutput.r, clrOutput.g, clrOutput.b);
+                if (led_state.pat->name == PNAME_FULL)
+                {
+                    //blend
+                    RGB clrOutput = clrTarget;
+                    if (flash.active)
+                    {
+                        clrOutput = RGBlend(clrTarget, *flash.clr, k*255);
+                    }
+                    //scale color
+                    clrOutput = ScaleBrightness(&clrOutput, led_state.brightness);
+                    scene_t temp_scene = led_state.pat->pat[led_state.pat->pdx];
+                    //ESP_LOGI("PATTERN","Pattern step: %d of %d",led_state.pat->pdx, led_state.pat->pmax );
+                    for(uint8_t idx = 0; idx < temp_scene.size; idx++)
+                    { 
+                        led_strip_set_pixel(strip, temp_scene.active[idx], clrOutput.r, clrOutput.g, clrOutput.b);
+                    }
                 }
             }
             uint64_t ct = esp_timer_get_time();

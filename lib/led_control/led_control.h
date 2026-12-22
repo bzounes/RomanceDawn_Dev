@@ -57,6 +57,19 @@ typedef enum
     PATTERN_TIME // LED distribution is dependent on time
 } pattern_type_t;
 
+typedef enum
+{
+    PNAME_FULL = 0,
+    PNAME_FIRE,
+    PNAME_SOFT,
+    PNAME_SNOW_GLOBE,
+    PNAME_RAIN,
+    PNAME_SOLAR,
+    PNAME_ROTATE,
+    PNAME_SPARKLE,
+    PNAME_FISH
+} pattern_id_t;
+
 typedef struct 
 {
     bool disp;
@@ -65,6 +78,7 @@ typedef struct
     scene_t *pat;
     pattern_type_t pat_type;
     void *params; // optional paramters used for some patterns
+    pattern_id_t name;
 } pattern_t;
 
 typedef struct 

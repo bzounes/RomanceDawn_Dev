@@ -9,6 +9,7 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include "led_control.h"
+#include "palette.h"
 
 // LED Segments definitions
 #define LED_S1_START 0
@@ -41,11 +42,14 @@ typedef struct
     float mag; //threshold deviation magnitude
 } fire_param_t;
 
-pattern_t *BuildChasePattern(void);
+typedef struct 
+{
+    palette_t *pal;
+}soft_param_t;
+
+
 pattern_t *BuildFullPattern(void);
-pattern_t *BuildSegRotationCW(void);
-//pattern_t *BuildSegRotationCCW(void);
-pattern_t *GravityMap(void);
 pattern_t *BuildFire(void);
+pattern_t *BuildSoft(void);
 
 #endif 
