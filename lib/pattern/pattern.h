@@ -36,7 +36,9 @@ typedef struct
     RGB mc; // middle color
     RGB lc; // lower color
     RGB cc; // crackle color
-    float crackle; // crackle frequency
+    float crackle; // crackle chance
+    uint16_t period; // how many cycles for the pattern to refresh
+    float mag; //threshold deviation magnitude
 } fire_param_t;
 
 pattern_t *BuildChasePattern(void);

@@ -8,6 +8,11 @@
 #include <math.h>
 #include "esp_log.h"
 
+float calc_grav_distance(const float x, const float y, const float z, uint8_t ldx)
+{
+    return sqrt(powf(x - LED_GRAVITY[ldx][0],2) + powf(y - LED_GRAVITY[ldx][1],2) + powf(z - LED_GRAVITY[ldx][2],2));
+}
+
 uint8_t calc_apex(const float x, const float y, const float z)
 {
     uint8_t choice;

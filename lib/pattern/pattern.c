@@ -188,15 +188,17 @@ pattern_t *BuildFire(void)
     // 3 segments range within apex - lower is less than mid
     RGB upper_color = {255,150,0};
     RGB mid_color = {255,72,0};
-    RGB low_color = {192, 16, 0};
+    RGB low_color = {255, 16, 0};
     RGB crackle_color = {255, 255, 255};
-    params->upper = 1.0;
+    params->upper = 0.8;
     params->mid = 1.5;
     params->uc = upper_color;
     params->mc = mid_color;
     params->lc = low_color;
     params->cc = crackle_color;
-    params->crackle = 0.2;
+    params->crackle = 0.01;
+    params->period = 5000;
+    params->mag = 0.25;
     pattern_t *output = malloc(sizeof(pattern_t));
     if(output == NULL)
     {

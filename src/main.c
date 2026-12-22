@@ -122,6 +122,7 @@ void LedTask(void *pvParameters)
     //led_map_t lmap = {NULL, 0};
     //float brightness = 0.25;
     Flash flash = {esp_timer_get_time(), 500000, false, &clr_flash};
+    uint16_t cycle_counter = 0;
     //int64_t start_us, end_us;
     while (true)
      {
@@ -318,37 +319,36 @@ void LedTask(void *pvParameters)
                     {
                         ResetLED(strip);
                         fire_param_t *params = (fire_param_t *)led_state.pat->params;
-                        // calc upper range
-                        led_mask_t umask = calc_in_range(frame->acce[0], frame->acce[1], frame->acce[2], params->upper);
-                        //calc mid range
-                        led_mask_t mmask = calc_within_range(frame->acce[0], frame->acce[1], frame->acce[2], params->upper, params->mid);
-                        // calc lower range
-                        led_mask_t lmask = calc_out_range(frame->acce[0], frame->acce[1], frame->acce[2], params->mid);
-                        led_map_t umap, mmap, lmap;
-                        DecodeLEDMap(&umap,umask);
-                        DecodeLEDMap(&mmap, mmask);
-                        DecodeLEDMap(&lmap, lmask);
-                        // set upper leds + roll for crackle on individual led
-                        for (uint8_t udx = 0; udx < umap.size; udx++)
+                        float dist;
+                        RGB fclr;
+                        float upper_thresh = params->upper + params->mag*sin((2*3.14)*(cycle_counter)/params->period);
+                        float mid_thresh = params->mid + params->mag*sin((2*3.14)*(cycle_counter)/params->period);
+                        // batch calculate distance from apex
+                        for (uint8_t ldx = 0; ldx < MAX_LED; ldx++)
                         {
-                            RGB uclr = roll_random_float(params->crackle) ? RGBlend(params->uc, params->cc, esp_random() % 100) : params->uc;
-                            uclr = ScaleBrightness(&uclr, led_state.brightness);
-                            led_strip_set_pixel(strip, umap.leds[udx], uclr.r, uclr.g, uclr.b);
-                        }
-                        // set middle leds + roll for crackle on indvididual led
-                        for (uint8_t mdx = 0; mdx < mmap.size; mdx++)
-                        {
-                            RGB mclr = roll_random_float(params->crackle) ? RGBlend(params->mc, params->uc, esp_random() % 100) : params->mc;
-                            mclr = ScaleBrightness(&mclr, led_state.brightness);
-                            led_strip_set_pixel(strip, mmap.leds[mdx], mclr.r, mclr.g, mclr.b);
-                        }
-                        //set lower leds
-                        for (uint8_t ldx = 0; ldx < lmap.size; ldx++)
-                        {
-                            RGB lclr = roll_random_float(params->crackle) ? RGBlend(params->lc, params->mc, esp_random() % 100) : params->lc;
-                            lclr = ScaleBrightness(&lclr, led_state.brightness);
-                            led_strip_set_pixel(strip, lmap.leds[ldx], lclr.r, lclr.g, lclr.b);
-                        }                          
+                            dist = calc_grav_distance(frame->acce[0], frame->acce[1], frame->acce[2], ldx);
+                            if (dist <= upper_thresh)
+                            {
+                                fclr = roll_random_float(params->crackle) ? RGBlend(params->uc, params->cc, esp_random() % 100) : params->uc;
+                                fclr = ScaleBrightness(&fclr, led_state.brightness);
+                            }
+                            else if (dist <= mid_thresh && dist > upper_thresh)
+                            {
+                                fclr = params->mc;
+                                fclr = ScaleBrightness(&fclr, led_state.brightness);
+                            }
+                            else
+                            {     
+                                fclr = params->lc;
+                                fclr = ScaleBrightness(&fclr, led_state.brightness);
+                            }
+                            led_strip_set_pixel(strip, ldx, fclr.r, fclr.g, fclr.b);
+                            cycle_counter++;
+                            if (cycle_counter == params->period)
+                            {
+                                cycle_counter = 0;
+                            }
+                        }                        
                         /*
                         led_mask_t lmask = calc_in_range(frame->acce[0], frame->acce[1], frame->acce[2], 1);
                         ESP_LOGI(TAG, "Using Mask 0x%016" PRIx64, lmask);

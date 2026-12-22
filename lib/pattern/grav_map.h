@@ -7,6 +7,7 @@
 #ifndef GRAV_MAP_H
 #define GRAV_MAP_H
 #include "led_control.h"
+#include <stdint.h>
 // emperically measured accelerometer mapping to LED index
 static const float LED_GRAVITY[MAX_LED][3] = {
     {-0.00915f, 0.79015f, -0.66527f},  // LED 1
@@ -71,8 +72,14 @@ static const float LED_GRAVITY[MAX_LED][3] = {
     {-0.07549f, 0.74601f, 0.56209f},  // LED 60
 };
 
+typedef struct 
+{
+    uint8_t ldx;
+    float distance;
+} gravity_frame_t;
 
 
+float calc_grav_distance(const float x, const float y, const float z, uint8_t ldx);
 uint8_t calc_apex(const float x, const float y, const float z);
 led_mask_t calc_in_range(const float x, const float y, const float z, float range);
 led_mask_t calc_out_range(const float x, const float y, const float z, float range);
