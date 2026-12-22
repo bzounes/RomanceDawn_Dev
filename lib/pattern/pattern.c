@@ -230,3 +230,49 @@ pattern_t *BuildSnowGlobe(void)
     output->name = PNAME_SNOW_GLOBE;
     return output;
 }
+
+pattern_t *BuildSparkle(void)
+{
+    uint8_t scene_count = 1;
+    scene_t *pat = malloc(scene_count *sizeof(scene_t));
+    if(pat == NULL)
+    {
+        return NULL;
+    }
+    uint8_t *arr = malloc(MAX_LED * sizeof(uint8_t));
+    if(arr == NULL)
+    {
+        return NULL;
+    }
+    for(uint8_t idx = 0; idx < MAX_LED; idx++)
+    {
+        arr[idx] = idx;
+    }
+    scene_t temp_scene = {arr, MAX_LED};
+    pat[0] = temp_scene;
+    pattern_t *output = malloc(sizeof(pattern_t));
+    if(output == NULL)
+    {
+        return NULL;
+    }
+    sparkle_param_t *params = malloc(sizeof(sparkle_param_t));
+    if (params == NULL)
+    {
+        return NULL;
+    }
+    float temp[MAX_LED] = {0};
+    params->base = (RGB){0, 0, 0};
+    params->density = 0.02;
+    params->fade = 0.92;
+    memcpy(&params->spark, &temp, MAX_LED*sizeof(float));
+
+    output->disp = true;
+    output->pat = pat;
+    output->pdx = 0;
+    output->pmax = 1;
+    output->pat_type = PATTERN_PROCEDUAL;
+    output->params = NULL;
+    output->params = (void *)params;
+    output->name = PNAME_SPARKLE;
+    return output;
+}

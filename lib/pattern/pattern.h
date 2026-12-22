@@ -46,6 +46,14 @@ typedef struct
     float energy;
 }snow_param_t;
 
+typedef struct
+{
+    RGB base;
+    float density;
+    float fade;
+    float spark[MAX_LED];
+}sparkle_param_t;
+
 
 
 
@@ -54,5 +62,6 @@ pattern_t *BuildFire(void);
 pattern_t *BuildSoft(void);
 pattern_t *BuildRotate(void);
 pattern_t *BuildSnowGlobe(void);
+pattern_t *BuildSparkle(void);
 
 #endif 

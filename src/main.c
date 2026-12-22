@@ -27,7 +27,7 @@
 #define LED_REF 2 // release every 10 ms for 100 hz
 #define MPU_REF 2 // release every 20 ms for 50 hz
 #define PKT_SIZE 4
-#define PATTERN_COUNT 5
+#define PATTERN_COUNT 6
 
 #define IMU_STREAM 0
 #define LED_ENABLE 1
@@ -94,7 +94,8 @@ void LedTask(void *pvParameters)
     pattern_t *soft = BuildSoft();
     pattern_t *rotate = BuildRotate();
     pattern_t *snow = BuildSnowGlobe();
-    if (fire == NULL || full == NULL || soft == NULL || rotate == NULL || snow == NULL)
+    pattern_t *sparkle = BuildSparkle();
+    if (fire == NULL || full == NULL || soft == NULL || rotate == NULL || snow == NULL || sparkle == NULL)
     {
         while(true)
         {
@@ -102,7 +103,7 @@ void LedTask(void *pvParameters)
             vTaskDelay(pdTICKS_TO_MS(1000));
         }
     }
-    pattern_t *patt_arr[PATTERN_COUNT] = {snow, rotate, full, fire, soft};
+    pattern_t *patt_arr[PATTERN_COUNT] = {sparkle, snow, rotate, full, fire, soft};
     uint8_t pat_idx = 0;
     // initalize state tracking
     led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.15, 5000000, 
@@ -139,6 +140,7 @@ void LedTask(void *pvParameters)
                 case TWIST_COLOR:
                     switch (led_state.pat->name)
                     {
+                    case PNAME_SPARKLE:
                     case PNAME_FULL:
                         led_state.clr = (int)(data.pos/divSize);
                         phase = (data.pos / divSize) - led_state.clr;
@@ -207,7 +209,29 @@ void LedTask(void *pvParameters)
                             {
                                 ((rotate_param_t *)led_state.pat->params)->period = 5;
                             }
-                            break;                            
+                            break;
+                        case PNAME_SPARKLE:
+                            ((sparkle_param_t *)led_state.pat->params)->density += (float)data.rot.angle/1000.0f;
+                            if (((sparkle_param_t *)led_state.pat->params)->density > 1.0)
+                            {
+                                ((sparkle_param_t *)led_state.pat->params)->density = 1.0;
+                            }
+                            else if (((sparkle_param_t *)led_state.pat->params)->density < 0.001)
+                            {
+                                ((sparkle_param_t *)led_state.pat->params)->density = 0.001;
+                            }
+                            break;
+                        case PNAME_SNOW_GLOBE:
+                            ((snow_param_t *)led_state.pat->params)->density += (float)data.rot.angle/1000.0f;
+                            if (((snow_param_t *)led_state.pat->params)->density > 1.0)
+                            {
+                                ((snow_param_t *)led_state.pat->params)->density = 1.0;
+                            }
+                            else if (((snow_param_t *)led_state.pat->params)->density < 0.001)
+                            {
+                                ((snow_param_t *)led_state.pat->params)->density = 0.001;
+                            }
+                            break;                                                         
                         default:
                             led_state.tempo += (uint64_t)data.rot.angle*1000;
                             if(led_state.tempo > 10000000)
@@ -224,6 +248,7 @@ void LedTask(void *pvParameters)
                 case TWIST_PALLETE: // TODO decide to remove or limit palette based on pattern
                     switch(led_state.pat->name)
                     {
+                    case PNAME_SPARKLE:
                     case PNAME_ROTATE:
                     case PNAME_FULL:
                         led_state.pal_idx = (int)(data.pos/(360.0/(float)pal_count));
@@ -499,6 +524,26 @@ void LedTask(void *pvParameters)
                             c = ScaleBrightness(&c, led_state.brightness);
                             led_strip_set_pixel(strip, idx, c.r, c.g, c.b);
                         }
+                    }
+                }
+                else if (led_state.pat->name == PNAME_SPARKLE)
+                {
+                    sparkle_param_t *params = (sparkle_param_t *)led_state.pat->params;
+                    ESP_LOGI("Sparkle", "Iterating through leds");
+                    for (uint8_t idx = 0; idx < MAX_LED; idx++)
+                    {
+                        params->spark[idx] *= params->fade;
+                        if (roll_random_float(params->density))
+                        {
+                            params->spark[idx] = (esp_random() % 100) / 100.0f;
+                        }
+                        RGB c = lerp(&params->base, &clrTarget, params->spark[idx]);
+                        if (flash.active)
+                        {
+                            c = RGBlend(c, *flash.clr, k*255);
+                        }
+                        c = ScaleBrightness(&c, led_state.brightness);
+                        led_strip_set_pixel(strip, idx, c.r, c.g, c.b);                        
                     }
                 }
             }
