@@ -11,24 +11,6 @@
 #include "led_control.h"
 #include "palette.h"
 
-// LED Segments definitions
-#define LED_S1_START 0
-#define LED_S1_END 7
-#define LED_S2_START 9
-#define LED_S2_END 16
-#define LED_S3_START 17
-#define LED_S3_END 23
-#define LED_S4_START 24
-#define LED_S4_END 30
-#define LED_S5_START 31
-#define LED_S5_END 38
-#define LED_S6_START 39
-#define LED_S6_END 45
-#define LED_S7_START 46
-#define LED_S7_END 52
-#define LED_S8_START 53
-#define LED_S8_END 59
-
 typedef struct
 {
     float upper; // Upper range
@@ -38,7 +20,7 @@ typedef struct
     RGB lc; // lower color
     RGB cc; // crackle color
     float crackle; // crackle chance
-    uint16_t period; // how many cycles for the pattern to refresh
+    int16_t period; // how many cycles for the pattern to refresh
     float mag; //threshold deviation magnitude
 } fire_param_t;
 
@@ -48,9 +30,18 @@ typedef struct
     float divsize;
 }soft_param_t;
 
+typedef struct 
+{
+    int16_t period;
+    uint8_t phase;
+    
+}rotate_param_t;
+
+
 
 pattern_t *BuildFullPattern(void);
 pattern_t *BuildFire(void);
 pattern_t *BuildSoft(void);
+pattern_t *BuildRotate(void);
 
 #endif 

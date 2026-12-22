@@ -27,7 +27,7 @@
 #define LED_REF 2 // release every 10 ms for 100 hz
 #define MPU_REF 2 // release every 20 ms for 50 hz
 #define PKT_SIZE 4
-#define PATTERN_COUNT 3
+#define PATTERN_COUNT 4
 
 #define IMU_STREAM 0
 #define LED_ENABLE 1
@@ -92,7 +92,8 @@ void LedTask(void *pvParameters)
     pattern_t *full = BuildFullPattern();
     pattern_t *fire = BuildFire();
     pattern_t *soft = BuildSoft();
-    if (fire == NULL || full == NULL || soft == NULL)
+    pattern_t *rotate = BuildRotate();
+    if (fire == NULL || full == NULL || soft == NULL || rotate == NULL)
     {
         while(true)
         {
@@ -100,7 +101,7 @@ void LedTask(void *pvParameters)
             vTaskDelay(pdTICKS_TO_MS(1000));
         }
     }
-    pattern_t *patt_arr[PATTERN_COUNT] = {full, fire, soft};
+    pattern_t *patt_arr[PATTERN_COUNT] = {rotate, full, fire, soft};
     uint8_t pat_idx = 0;
     // initalize state tracking
     led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.15, 5000000, 
@@ -120,7 +121,7 @@ void LedTask(void *pvParameters)
     //led_map_t lmap = {NULL, 0};
     //float brightness = 0.25;
     Flash flash = {esp_timer_get_time(), 500000, false, &clr_flash};
-    uint16_t cycle_counter = 0;
+    int16_t cycle_counter = 0;
     //int64_t start_us, end_us;
     while (true)
      {
@@ -185,7 +186,7 @@ void LedTask(void *pvParameters)
                     switch (led_state.pat->name)
                     {
                         case PNAME_FIRE:
-                            ((fire_param_t *)led_state.pat->params)->period += (uint16_t)data.rot.angle;
+                            ((fire_param_t *)led_state.pat->params)->period += (int16_t)data.rot.angle;
                             if (((fire_param_t *)led_state.pat->params)->period > 10000)
                             {
                                 ((fire_param_t *)led_state.pat->params)->period = 10000;
@@ -195,6 +196,17 @@ void LedTask(void *pvParameters)
                                 ((fire_param_t *)led_state.pat->params)->period = 50;
                             }
                             break;
+                        case PNAME_ROTATE:
+                            ((rotate_param_t *)led_state.pat->params)->period += (int16_t)data.rot.angle;
+                            if (((rotate_param_t *)led_state.pat->params)->period > 500)
+                            {
+                                ((rotate_param_t *)led_state.pat->params)->period = 500;
+                            }
+                            else if (((rotate_param_t *)led_state.pat->params)->period < 5)
+                            {
+                                ((rotate_param_t *)led_state.pat->params)->period = 5;
+                            }
+                            break;                            
                         default:
                             led_state.tempo += (uint64_t)data.rot.angle*1000;
                             if(led_state.tempo > 10000000)
@@ -211,6 +223,7 @@ void LedTask(void *pvParameters)
                 case TWIST_PALLETE: // TODO decide to remove or limit palette based on pattern
                     switch(led_state.pat->name)
                     {
+                    case PNAME_ROTATE:
                     case PNAME_FULL:
                         led_state.pal_idx = (int)(data.pos/(360.0/(float)pal_count));
                         led_state.palette = GetPalette(led_state.pal_idx);
@@ -364,7 +377,45 @@ void LedTask(void *pvParameters)
         {
             if (led_state.pat->pat_type == PATTERN_DYNAMIC) 
             {
-                ResetLED(strip);
+                if (led_state.pat->name == PNAME_ROTATE)
+                {
+                    rotate_param_t *params = (rotate_param_t *)led_state.pat->params;
+                    uint8_t pdx = params->phase;
+                    for (uint8_t idx = 0; idx < 8; idx++)
+                    {
+                        uint8_t tdx = pdx + idx;
+                        uint8_t ndx = tdx + 1;
+                        if (tdx >= led_state.palette.size)
+                        {
+                            tdx = tdx % led_state.palette.size;
+                        }
+                        if (ndx >= led_state.palette.size)
+                        {
+                            ndx = ndx % led_state.palette.size ;
+                        }
+                        RGB bclr = led_state.palette.pal[tdx];
+                        RGB nclr = led_state.palette.pal[ndx];
+                        //ESP_LOGI("ROTATE","Pahse: %d tdx: %d ndx: %d idx: %d period: %d" , pdx, tdx, ndx, idx, params->period);
+                        RGB oclr = lerp(&bclr, &nclr, (1 - cos((cycle_counter*3.14)/params->period))/2);
+                        //if flash active
+                        if (flash.active)
+                        {
+                            oclr = RGBlend(oclr, *flash.clr, k*255);
+                        }
+                        oclr = ScaleBrightness(&oclr, led_state.brightness);
+                        set_segement(strip, idx, oclr);
+                    }
+                    cycle_counter++;
+                    if (cycle_counter >= params->period)
+                    {
+                        cycle_counter = 0;
+                        params->phase++;
+                        if(params->phase == 8)
+                        {
+                            params->phase -= led_state.palette.size;
+                        }
+                    }
+                }
             }
             else if (led_state.pat->pat_type == PATTERN_GRAVITY)
             {

@@ -10,6 +10,23 @@
 #include "led_strip.h"
 #define LED_PIN 15
 #define MAX_LED 60
+// LED Segments definitions
+#define LED_S1_START 0
+#define LED_S1_END 7
+#define LED_S2_START 9
+#define LED_S2_END 16
+#define LED_S3_START 17
+#define LED_S3_END 23
+#define LED_S4_START 24
+#define LED_S4_END 30
+#define LED_S5_START 31
+#define LED_S5_END 38
+#define LED_S6_START 39
+#define LED_S6_END 45
+#define LED_S7_START 46
+#define LED_S7_END 52
+#define LED_S8_START 53
+#define LED_S8_END 59
 
 // data types
 typedef struct 
@@ -119,4 +136,7 @@ led_mask_t led_toggle(led_mask_t m, unsigned i);
 bool led_is_on(led_mask_t m, unsigned i);
 void ResetLED(led_strip_handle_t strip);
 bool roll_random_float(float x);
+
+// setting multiple leds in a batch
+void set_segement(led_strip_handle_t strip, uint8_t idx, RGB clr);
 #endif

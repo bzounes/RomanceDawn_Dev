@@ -8,6 +8,17 @@
 #include "esp_log.h"
 #include "esp_random.h"
 
+static uint8_t led_segs[8][2] = {
+    {LED_S2_START,LED_S2_END},
+    {LED_S8_START,LED_S8_END},
+    {LED_S5_START,LED_S5_END},
+    {LED_S6_START,LED_S6_END},
+    {LED_S1_START,LED_S1_END},
+    {LED_S7_START,LED_S7_END},
+    {LED_S4_START,LED_S4_END},
+    {LED_S3_START,LED_S3_END},
+};
+
 // Set, clear, toggle, and test one LED
 led_mask_t led_on(led_mask_t m, unsigned i)     { return (m |  (1ULL << i)); }
 led_mask_t led_off(led_mask_t m, unsigned i)    { return (m & ~(1ULL << i)); }
@@ -88,4 +99,12 @@ void ResetLED(led_strip_handle_t strip)
 bool roll_random_float(float x)
 {
     return ((float)esp_random() / (float)UINT32_MAX < x);
+}
+
+void set_segement(led_strip_handle_t strip, uint8_t idx, RGB clr)
+{
+    for(uint8_t ldx = led_segs[idx][0]; ldx <= led_segs[idx][1]; ldx++)
+    {
+        led_strip_set_pixel(strip, ldx, clr.r, clr.g, clr.b);
+    }
 }

@@ -8,16 +8,6 @@
 #include "pattern.h"
 #include "esp_log.h"
 
-static uint8_t led_segs[8][2] = {
-    {LED_S2_START,LED_S2_END},
-    {LED_S8_START,LED_S8_END},
-    {LED_S5_START,LED_S5_END},
-    {LED_S6_START,LED_S6_END},
-    {LED_S1_START,LED_S1_END},
-    {LED_S7_START,LED_S7_END},
-    {LED_S4_START,LED_S4_END},
-    {LED_S3_START,LED_S3_END},
-};
 
 pattern_t *BuildFullPattern(void)
 {
@@ -148,5 +138,47 @@ pattern_t *BuildSoft(void)
     output->params = NULL;
     output->params = (void *)params;
     output->name = PNAME_SOFT;
+    return output;
+}
+
+pattern_t *BuildRotate(void)
+{
+    uint8_t scene_count = 1;
+    scene_t *pat = malloc(scene_count *sizeof(scene_t));
+    if(pat == NULL)
+    {
+        return NULL;
+    }
+    uint8_t *arr = malloc(MAX_LED * sizeof(uint8_t));
+    if(arr == NULL)
+    {
+        return NULL;
+    }
+    for(uint8_t idx = 0; idx < MAX_LED; idx++)
+    {
+        arr[idx] = idx;
+    }
+    scene_t temp_scene = {arr, MAX_LED};
+    pat[0] = temp_scene;
+    pattern_t *output = malloc(sizeof(pattern_t));
+    if(output == NULL)
+    {
+        return NULL;
+    }
+    rotate_param_t *params = malloc(sizeof(rotate_param_t));
+    if (params == NULL)
+    {
+        return NULL;
+    }
+    params->period = 20;
+    params->phase = 0;
+    output->disp = true;
+    output->pat = pat;
+    output->pdx = 0;
+    output->pmax = 1;
+    output->pat_type = PATTERN_DYNAMIC;
+    output->params = NULL;
+    output->params = (void *)params;
+    output->name = PNAME_ROTATE;
     return output;
 }
