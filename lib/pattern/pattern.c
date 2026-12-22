@@ -182,3 +182,51 @@ pattern_t *BuildRotate(void)
     output->name = PNAME_ROTATE;
     return output;
 }
+
+pattern_t *BuildSnowGlobe(void)
+{
+    uint8_t scene_count = 1;
+    scene_t *pat = malloc(scene_count *sizeof(scene_t));
+    if(pat == NULL)
+    {
+        return NULL;
+    }
+    uint8_t *arr = malloc(MAX_LED * sizeof(uint8_t));
+    if(arr == NULL)
+    {
+        return NULL;
+    }
+    for(uint8_t idx = 0; idx < MAX_LED; idx++)
+    {
+        arr[idx] = idx;
+    }
+    scene_t temp_scene = {arr, MAX_LED};
+    pat[0] = temp_scene;
+    pattern_t *output = malloc(sizeof(pattern_t));
+    if(output == NULL)
+    {
+        return NULL;
+    }
+    snow_param_t *params = malloc(sizeof(snow_param_t));
+    if (params == NULL)
+    {
+        return NULL;
+    }
+    float temp[MAX_LED] = {0};
+    params->base = (RGB){0, 20, 70};
+    params->flake = (RGB){255,255,255};
+    params->density = 0.04;
+    params->fade = 0.92;
+    params->energy = 0.0;
+    memcpy(&params->spark, &temp, MAX_LED*sizeof(float));
+
+    output->disp = true;
+    output->pat = pat;
+    output->pdx = 0;
+    output->pmax = 1;
+    output->pat_type = PATTERN_PROCEDUAL;
+    output->params = NULL;
+    output->params = (void *)params;
+    output->name = PNAME_SNOW_GLOBE;
+    return output;
+}

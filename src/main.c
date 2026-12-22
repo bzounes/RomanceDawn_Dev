@@ -27,7 +27,7 @@
 #define LED_REF 2 // release every 10 ms for 100 hz
 #define MPU_REF 2 // release every 20 ms for 50 hz
 #define PKT_SIZE 4
-#define PATTERN_COUNT 4
+#define PATTERN_COUNT 5
 
 #define IMU_STREAM 0
 #define LED_ENABLE 1
@@ -93,7 +93,8 @@ void LedTask(void *pvParameters)
     pattern_t *fire = BuildFire();
     pattern_t *soft = BuildSoft();
     pattern_t *rotate = BuildRotate();
-    if (fire == NULL || full == NULL || soft == NULL || rotate == NULL)
+    pattern_t *snow = BuildSnowGlobe();
+    if (fire == NULL || full == NULL || soft == NULL || rotate == NULL || snow == NULL)
     {
         while(true)
         {
@@ -101,7 +102,7 @@ void LedTask(void *pvParameters)
             vTaskDelay(pdTICKS_TO_MS(1000));
         }
     }
-    pattern_t *patt_arr[PATTERN_COUNT] = {rotate, full, fire, soft};
+    pattern_t *patt_arr[PATTERN_COUNT] = {snow, rotate, full, fire, soft};
     uint8_t pat_idx = 0;
     // initalize state tracking
     led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.15, 5000000, 
@@ -464,6 +465,40 @@ void LedTask(void *pvParameters)
                                 }
                             }
                         }                        
+                    }
+                }
+            }
+            else if (led_state.pat->pat_type == PATTERN_PROCEDUAL)
+            {
+                if (led_state.pat->name == PNAME_SNOW_GLOBE)
+                {
+                    gesture_frame_t *frame = eng_data.current_frame;
+                    snow_param_t *params = (snow_param_t *)led_state.pat->params;
+                    if(eng_data.current_frame != NULL)
+                    {
+                        // calculate movement energy
+                        float drive = fmaxf(0, (frame->gmag - 15.0f) / 200.0f) + fmaxf(0, (frame->jmag - 0.05f) / 0.08f);
+                        drive = fminf(drive, 1.0f);
+                        params->energy = fminf(params->energy + drive * frame->dt / 0.4f, 1.0f);
+                        params->energy *= expf(-frame->dt / 2.0f);
+                        // render the scene
+                        float chance = params->density * params->energy * params->energy;
+                        for (uint8_t idx = 0; idx < MAX_LED; idx++)
+                        {
+                            params->spark[idx] *= params->fade;
+                            if (roll_random_float(chance))
+                            {
+                                params->spark[idx] = 0.4f + 0.6f *(esp_random() % 100) / 100.0f;
+                            }
+                            RGB c = lerp(&params->base, &params->flake, params->spark[idx]);
+                            //if flash active
+                            if (flash.active)
+                            {
+                                c = RGBlend(c, *flash.clr, k*255);
+                            }
+                            c = ScaleBrightness(&c, led_state.brightness);
+                            led_strip_set_pixel(strip, idx, c.r, c.g, c.b);
+                        }
                     }
                 }
             }

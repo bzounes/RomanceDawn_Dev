@@ -34,8 +34,18 @@ typedef struct
 {
     int16_t period;
     uint8_t phase;
-    
 }rotate_param_t;
+
+typedef struct 
+{
+    RGB base;
+    RGB flake;
+    float density;
+    float fade;
+    float spark[MAX_LED];
+    float energy;
+}snow_param_t;
+
 
 
 
@@ -43,5 +53,6 @@ pattern_t *BuildFullPattern(void);
 pattern_t *BuildFire(void);
 pattern_t *BuildSoft(void);
 pattern_t *BuildRotate(void);
+pattern_t *BuildSnowGlobe(void);
 
 #endif 
