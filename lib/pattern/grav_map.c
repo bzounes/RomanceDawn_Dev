@@ -8,9 +8,49 @@
 #include <math.h>
 #include "esp_log.h"
 
+float dot(vec3 a, vec3 b)
+{
+    return a.x*b.x + a.y*b.y + a.z*b.z;
+}
+vec3 add(vec3 a, vec3 b)
+{
+    return (vec3){a.x+b.x, a.y+b.y, a.z+b.z};
+}
+vec3 mul(vec3 a, float k)
+{
+    return (vec3){a.x*k, a.y*k, a.z*k};
+}
+
+vec3 cross(vec3 a, vec3 b)
+{
+    return (vec3){a.y*b.z - a.z*b.y, a.x*b.z - a.z*b.x, a.x*b.y - a.y*b.x};
+}
+
+float mag(vec3 a)
+{
+    return sqrtf(powf(a.x,2) + powf(a.y,2) + powf(a.z,2));
+}
+
 float calc_grav_distance(const float x, const float y, const float z, uint8_t ldx)
 {
     return sqrt(powf(x - LED_GRAVITY[ldx][0],2) + powf(y - LED_GRAVITY[ldx][1],2) + powf(z - LED_GRAVITY[ldx][2],2));
+}
+
+uint8_t calc_closest(vec3 pos)
+{
+    uint8_t choice;
+    float close = 9999999.9f;
+    //iterate through map to find smallest distance
+    for (uint8_t idx = 0; idx < MAX_LED; idx++)
+    {
+        float dist = sqrt(powf(pos.x - LED_GRAVITY[idx][0],2) + powf(pos.y - LED_GRAVITY[idx][1],2) + powf(pos.z - LED_GRAVITY[idx][2],2));
+        if(dist < close)
+        {
+            choice = idx;
+            close = dist;
+        } 
+    }
+    return choice;   
 }
 
 uint8_t calc_apex(const float x, const float y, const float z)

@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include "led_control.h"
 #include "palette.h"
+#include "grav_map.h"
 
 typedef struct
 {
@@ -54,7 +55,17 @@ typedef struct
     float spark[MAX_LED];
 }sparkle_param_t;
 
-
+typedef struct 
+{
+    RGB night;
+    RGB day;
+    RGB glow;
+    RGB sun;
+    int16_t period;
+    int16_t phase;
+    float horiz;
+    vec3 east;
+}solar_param_t;
 
 
 pattern_t *BuildFullPattern(void);
@@ -63,5 +74,6 @@ pattern_t *BuildSoft(void);
 pattern_t *BuildRotate(void);
 pattern_t *BuildSnowGlobe(void);
 pattern_t *BuildSparkle(void);
+pattern_t *BuildSolarCycle(void);
 
 #endif 

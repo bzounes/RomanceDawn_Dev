@@ -78,9 +78,23 @@ typedef struct
     float distance;
 } gravity_frame_t;
 
+typedef struct
+{
+    float x;
+    float y;
+    float z;
+} vec3;
+
+float dot(vec3 a, vec3 b);
+vec3 cross(vec3 a, vec3 b);
+vec3 add(vec3 a, vec3 b);
+vec3 mul(vec3 a, float k);
+float mag(vec3 a);
+
 
 float calc_grav_distance(const float x, const float y, const float z, uint8_t ldx);
 uint8_t calc_apex(const float x, const float y, const float z);
+uint8_t calc_closest(vec3 pos);
 led_mask_t calc_in_range(const float x, const float y, const float z, float range);
 led_mask_t calc_out_range(const float x, const float y, const float z, float range);
 led_mask_t calc_within_range(const float x, const float y, const float z, float upper, float lower);

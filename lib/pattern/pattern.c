@@ -9,6 +9,7 @@
 #include "esp_log.h"
 
 
+
 pattern_t *BuildFullPattern(void)
 {
     uint8_t scene_count = 1;
@@ -274,5 +275,54 @@ pattern_t *BuildSparkle(void)
     output->params = NULL;
     output->params = (void *)params;
     output->name = PNAME_SPARKLE;
+    return output;
+}
+
+pattern_t *BuildSolarCycle(void)
+{
+    uint8_t scene_count = 1;
+    scene_t *pat = malloc(scene_count *sizeof(scene_t));
+    if(pat == NULL)
+    {
+        return NULL;
+    }
+    uint8_t *arr = malloc(MAX_LED * sizeof(uint8_t));
+    if(arr == NULL)
+    {
+        return NULL;
+    }
+    for(uint8_t idx = 0; idx < MAX_LED; idx++)
+    {
+        arr[idx] = idx;
+    }
+    scene_t temp_scene = {arr, MAX_LED};
+    pat[0] = temp_scene;
+    pattern_t *output = malloc(sizeof(pattern_t));
+    if(output == NULL)
+    {
+        return NULL;
+    }
+    solar_param_t *params = malloc(sizeof(solar_param_t));
+    if (params == NULL)
+    {
+        return NULL;
+    }
+    params->night = (RGB){0,0,25};
+    params->day = (RGB){90, 160, 255};
+    params->glow = (RGB){255, 90, 20};
+    params->sun = (RGB){255, 220, 40};
+    params->period = 500;
+    params->phase = 0;
+    params->horiz = 1.5;
+    params->east = (vec3){1,0,0};
+
+    output->disp = true;
+    output->pat = pat;
+    output->pdx = 0;
+    output->pmax = 1;
+    output->pat_type = PATTERN_TIME;
+    output->params = NULL;
+    output->params = (void *)params;
+    output->name = PNAME_SOLAR;
     return output;
 }

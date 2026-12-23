@@ -27,7 +27,7 @@
 #define LED_REF 2 // release every 10 ms for 100 hz
 #define MPU_REF 2 // release every 20 ms for 50 hz
 #define PKT_SIZE 4
-#define PATTERN_COUNT 6
+#define PATTERN_COUNT 7
 
 #define IMU_STREAM 0
 #define LED_ENABLE 1
@@ -95,7 +95,8 @@ void LedTask(void *pvParameters)
     pattern_t *rotate = BuildRotate();
     pattern_t *snow = BuildSnowGlobe();
     pattern_t *sparkle = BuildSparkle();
-    if (fire == NULL || full == NULL || soft == NULL || rotate == NULL || snow == NULL || sparkle == NULL)
+    pattern_t *solar = BuildSolarCycle();
+    if (fire == NULL || full == NULL || soft == NULL || rotate == NULL || snow == NULL || sparkle == NULL || solar == NULL)
     {
         while(true)
         {
@@ -103,7 +104,7 @@ void LedTask(void *pvParameters)
             vTaskDelay(pdTICKS_TO_MS(1000));
         }
     }
-    pattern_t *patt_arr[PATTERN_COUNT] = {sparkle, snow, rotate, full, fire, soft};
+    pattern_t *patt_arr[PATTERN_COUNT] = {solar, sparkle, snow, rotate, full, fire, soft};
     uint8_t pat_idx = 0;
     // initalize state tracking
     led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.15, 5000000, 
@@ -545,6 +546,74 @@ void LedTask(void *pvParameters)
                         c = ScaleBrightness(&c, led_state.brightness);
                         led_strip_set_pixel(strip, idx, c.r, c.g, c.b);                        
                     }
+                }
+            }
+            else if (led_state.pat->pat_type == PATTERN_TIME)
+            {
+                if(led_state.pat->name == PNAME_SOLAR)
+                {
+                    gesture_frame_t *frame = eng_data.current_frame;
+                    solar_param_t *params = (solar_param_t *)led_state.pat->params;
+                    vec3 east = params->east;
+                    
+                    if (frame != NULL) // use gravity to determine apex
+                    {
+                        ResetLED(strip);
+                        uint8_t apex;
+                        float dist = 9999.9f;
+                        RGB c;
+                        for (uint8_t idx = 0; idx < MAX_LED; idx++)
+                        {
+                            float newdist = calc_grav_distance(frame->g[0], frame->g[1], frame->g[2], idx);
+                            if (newdist < params->horiz)
+                            {
+                                c = params->day;
+                            }
+                            else
+                            {
+                                c= params->night;
+                            }
+                            c = ScaleBrightness(&c, led_state.brightness);
+                            if (flash.active)
+                            {
+                                c = RGBlend(c, *flash.clr, k*255);
+                            }
+                            led_strip_set_pixel(strip, idx, c.r, c.g, c.b);\
+                            if(newdist < dist)
+                            {
+                                dist = newdist;
+                                apex = idx;
+                            }
+                        }
+                        //uint8_t apex = calc_apex(frame->g[0], frame->g[1], frame->g[2]);
+                        float a = (2*3.14)*((float)params->phase/(float)params->period);
+                        vec3 up = {LED_GRAVITY[apex][0], LED_GRAVITY[apex][1], LED_GRAVITY[apex][3]};
+                        vec3 v = {-up.y, up.x, 0}
+                        //rodrigues
+                        vec3 pos1 = mul(up, cosf(a));
+                        //ESP_LOGI("Solar","Pos1 - x: %.5f y:%.5f z:%.5f", pos1.x, pos1.y, pos1.z);
+                        vec3 pos2 = mul(cross(up, v), sinf(a));
+                        vec3 pos3 = mul(mul(up,dot(up, v)),1 - cosf(a));
+                        vec3 pos = add(pos1, add(pos2,pos3));
+                        // calculate position of each led and determine if there are above of bellow the horizion
+                        /*
+                        vec3 pos = mul(up, (cosf((2*3.14)*(params->phase)/(params->period))));
+                        */
+                        uint8_t ldx = calc_closest(pos);
+                        ESP_LOGI("Solar","Pos - x: %.5f y:%.5f z:%.5f Phase: %d Period: %d a: %.5f Closest: %d", pos.x, pos.y, pos.z, params->phase, params->period, a, ldx);
+                        c = params->sun;
+                        if (flash.active)
+                        {
+                            c = RGBlend(c, *flash.clr, k*255);
+                        }
+                        c = ScaleBrightness(&c, led_state.brightness);
+                        led_strip_set_pixel(strip, ldx, c.r, c.g, c.b);
+                        params->phase++;
+                        if(params->phase > params->period)
+                        {
+                            params->phase = 0;
+                        }  
+                    }                    
                 }
             }
             else // PATTERN_STATIC
