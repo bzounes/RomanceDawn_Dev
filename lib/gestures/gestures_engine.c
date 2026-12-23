@@ -68,7 +68,13 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     // calculate magnitudes
     eng->current_frame->amag = norm3(eng->current_frame->acce);
     eng->current_frame->gmag = norm3(eng->current_frame->gyro);
-    eng->current_frame->jmag = fabsf(eng->current_frame->amag - eng->prev_frame->amag);
+    // jerk is the length of the vector change, so taps perpendicular to gravity are seen
+    float dv[3];
+    for (int k = 0; k < 3; k++)
+    {
+        dv[k] = eng->current_frame->acce[k] - eng->prev_frame->acce[k];
+    }
+    eng->current_frame->jmag = norm3(dv);
     // calculate gravity unit vector
     unit3(eng->current_frame->g);
 

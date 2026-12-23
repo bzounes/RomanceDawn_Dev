@@ -34,6 +34,7 @@ static void resolve_pending(gesture_impulse_t *i)
         {       
             ESP_LOGD(TAG, "tap rejected: peak %.2f post gyro %.0f post jerk %.2f",
                      p->peak, gyro_mean, jerk_mean);
+            return; // failed the settle check, do not count it
         }
     }
     i->tap_count = follow_up ? i->tap_count + 1 : 1;
