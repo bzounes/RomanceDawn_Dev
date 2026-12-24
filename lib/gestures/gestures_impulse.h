@@ -9,7 +9,7 @@
 #include "gestures_common.h"
 
 // Tap tunnning parameters
-#define IMP_TAP_THRESH        0.25f   // g, minimum jerk spike
+#define IMP_TAP_THRESH        0.35f   // g, minimum jerk spike
 #define IMP_TAP_BG_RATIO      4.0f    // spike must be this many times the background jerk
 #define IMP_QUIET_GYRO        40.0f   // dps, gyro background must be below this before the tap
 #define IMP_BG_TAU            0.10f   // s, time constant of the background jerk average

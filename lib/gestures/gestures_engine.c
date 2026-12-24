@@ -64,11 +64,16 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     // convert from struct to a more useable format
     convert_acc_to_arr(acce, eng->current_frame->acce);
     convert_gyr_to_arr(gyro, eng->current_frame->gyro);
+    // calculate jerk from accelerometer data
+    for (uint8_t j = 0; j < 3; j++)
+    {
+        eng->current_frame->jerk[j] = eng->current_frame->acce[j] - eng->prev_frame->acce[j];
+    }
     memcpy(&eng->current_frame->g, &eng->current_frame->acce, 3*sizeof(float));
     // calculate magnitudes
     eng->current_frame->amag = norm3(eng->current_frame->acce);
     eng->current_frame->gmag = norm3(eng->current_frame->gyro);
-    eng->current_frame->jmag = fabsf(eng->current_frame->amag - eng->prev_frame->amag);
+    eng->current_frame->jmag = norm3(eng->current_frame->jerk);
     // calculate gravity unit vector
     unit3(eng->current_frame->g);
 

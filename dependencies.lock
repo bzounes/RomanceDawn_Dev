@@ -12,7 +12,7 @@ dependencies:
   idf:
     source:
       type: idf
-    version: 6.1.1
+    version: 6.1.0
 direct_dependencies:
 - espressif/led_strip
 manifest_hash: 3c8671246bcea88a6c38658df4f2d5c0f832c645aa501421cd78ed06aec09d27

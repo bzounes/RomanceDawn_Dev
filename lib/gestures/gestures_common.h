@@ -28,6 +28,7 @@ typedef struct
     float dt; // time since last sample
     float acce[3]; // accelerometer data
     float gyro[3]; // gyro data
+    float jerk[3];
     float amag, gmag, jmag; // accelerometer, gyro, and jerk
     float g[3]; // unit vector gravity
 } gesture_frame_t;

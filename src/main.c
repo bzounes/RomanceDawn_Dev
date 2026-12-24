@@ -530,7 +530,7 @@ void LedTask(void *pvParameters)
                 else if (led_state.pat->name == PNAME_SPARKLE)
                 {
                     sparkle_param_t *params = (sparkle_param_t *)led_state.pat->params;
-                    ESP_LOGI("Sparkle", "Iterating through leds");
+                    //ESP_LOGI("Sparkle", "Iterating through leds");
                     for (uint8_t idx = 0; idx < MAX_LED; idx++)
                     {
                         params->spark[idx] *= params->fade;
