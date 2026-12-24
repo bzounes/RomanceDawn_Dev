@@ -21,14 +21,15 @@
 /* MPU6050 register */
 #define MPU6050_GYRO_CONFIG         0x1Bu
 #define MPU6050_ACCEL_CONFIG        0x1Cu
-#define MPU6050_INTR_PIN_CFG         0x37u
-#define MPU6050_INTR_ENABLE          0x38u
-#define MPU6050_INTR_STATUS          0x3Au
+#define MPU6050_INTR_PIN_CFG        0x37u
+#define MPU6050_INTR_ENABLE         0x38u
+#define MPU6050_INTR_STATUS         0x3Au
 #define MPU6050_ACCEL_XOUT_H        0x3Bu
 #define MPU6050_GYRO_XOUT_H         0x43u
 #define MPU6050_TEMP_XOUT_H         0x41u
 #define MPU6050_PWR_MGMT_1          0x6Bu
 #define MPU6050_WHO_AM_I            0x75u
+#define MPU6050_FLT_CFG             0x1Au
 
 const uint8_t MPU6050_DATA_RDY_INT_BIT =      (uint8_t) BIT0;
 const uint8_t MPU6050_I2C_MASTER_INT_BIT =    (uint8_t) BIT3;
@@ -123,6 +124,12 @@ esp_err_t mpu6050_sleep(mpu6050_handle_t sensor)
 esp_err_t mpu6050_config(mpu6050_handle_t sensor, const mpu6050_acce_fs_t acce_fs, const mpu6050_gyro_fs_t gyro_fs)
 {
     uint8_t config_regs[] = {MPU6050_GYRO_CONFIG, gyro_fs << 3,  acce_fs << 3};
+    return mpu6050_write(sensor, config_regs, sizeof(config_regs));
+}
+
+esp_err_t mpu6050_config_filter(mpu6050_handle_t sensor, const mpu6050_filter_t filter)
+{
+    uint8_t config_regs[] = {MPU6050_FLT_CFG, filter & 0x07};
     return mpu6050_write(sensor, config_regs, sizeof(config_regs));
 }
 

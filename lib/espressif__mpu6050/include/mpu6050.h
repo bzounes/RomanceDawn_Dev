@@ -64,6 +64,16 @@ typedef struct {
     mpu6050_int_clear_t interrupt_clear_behavior;   /*!< Interrupt status clear behavior         */
 } mpu6050_int_config_t;
 
+typedef enum {
+    MPU6050_FILTER_0   = 0, // 260 Hz
+    MPU6050_FILTER_1   = 1, // 184 Hz
+    MPU6050_FILTER_2   = 2, // 94 Hz
+    MPU6050_FILTER_3   = 3, // 44 Hz
+    MPU6050_FILTER_4   = 4, // 21 Hz
+    MPU6050_FILTER_5   = 5, // 10 Hz
+    MPU6050_FILTER_6   = 6, // 5 Hz
+} mpu6050_filter_t;
+
 extern const uint8_t MPU6050_DATA_RDY_INT_BIT;      /*!< DATA READY interrupt bit               */
 extern const uint8_t MPU6050_I2C_MASTER_INT_BIT;    /*!< I2C MASTER interrupt bit               */
 extern const uint8_t MPU6050_FIFO_OVERFLOW_INT_BIT; /*!< FIFO Overflow interrupt bit            */
@@ -396,7 +406,7 @@ esp_err_t mpu6050_complimentory_filter(mpu6050_handle_t sensor, const mpu6050_ac
 
 esp_err_t mpu6050_get_acce_and_raw(mpu6050_handle_t sensor, mpu6050_acce_value_t *const acce_value, mpu6050_raw_acce_value_t *const raw_acce);
 esp_err_t mpu6050_get_gyro_and_raw(mpu6050_handle_t sensor, mpu6050_gyro_value_t *const gyro_value, mpu6050_raw_gyro_value_t *const raw_gyro);
-
+esp_err_t mpu6050_config_filter(mpu6050_handle_t sensor, const mpu6050_filter_t filter);
 #ifdef __cplusplus
 }
 #endif

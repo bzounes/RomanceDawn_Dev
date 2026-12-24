@@ -41,6 +41,16 @@ void i2c_sensor_mpu6050_init(i2c_master_dev_handle_t *dev_handle, mpu6050_handle
     *mpu = mpu6050_create(dev_handle, addr);
 
     ret = mpu6050_config(*mpu, ACCE_FS_8G, GYRO_FS_2000DPS);
+    if (ESP_OK != ret) {
+        ESP_LOGE(TAG, "Failed to configure MPU6050");
+        return;
+    }
+
+    ret = mpu6050_config_filter(*mpu, MPU6050_FILTER_2);
+    if (ESP_OK != ret) {
+        ESP_LOGE(TAG, "Failed to configure MPU6050 filter");
+        return;
+    }
 
     ret = mpu6050_wake_up(*mpu);
 }
