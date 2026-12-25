@@ -84,7 +84,8 @@ typedef enum
     PNAME_SOLAR,
     PNAME_ROTATE,
     PNAME_SPARKLE,
-    PNAME_FISH
+    PNAME_FISH,
+    PNAME_LOG_POSE
 } pattern_id_t;
 
 typedef struct 

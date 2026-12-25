@@ -326,3 +326,44 @@ pattern_t *BuildSolarCycle(void)
     output->name = PNAME_SOLAR;
     return output;
 }
+
+pattern_t *BuildLogPose(void)
+{
+    uint8_t scene_count = 1;
+    scene_t *pat = malloc(scene_count *sizeof(scene_t));
+    if(pat == NULL)
+    {
+        return NULL;
+    }
+    uint8_t *arr = malloc(MAX_LED * sizeof(uint8_t));
+    if(arr == NULL)
+    {
+        return NULL;
+    }
+    for(uint8_t idx = 0; idx < MAX_LED; idx++)
+    {
+        arr[idx] = idx;
+    }
+    scene_t temp_scene = {arr, MAX_LED};
+    pat[0] = temp_scene;
+    pattern_t *output = malloc(sizeof(pattern_t));
+    if(output == NULL)
+    {
+        return NULL;
+    }
+    log_pose_param_t *params = malloc(sizeof(log_pose_param_t));
+    if (params == NULL)
+    {
+        return NULL;
+    }
+    LogPoseInit(params);
+
+    output->disp = true;
+    output->pat = pat;
+    output->pdx = 0;
+    output->pmax = 1;
+    output->pat_type = PATTERN_ROTATION;
+    output->params = (void *)params;
+    output->name = PNAME_LOG_POSE;
+    return output;
+}

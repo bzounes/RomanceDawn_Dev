@@ -11,6 +11,7 @@
 #include "led_control.h"
 #include "palette.h"
 #include "grav_map.h"
+#include "log_pose.h"
 
 typedef struct
 {
@@ -75,5 +76,6 @@ pattern_t *BuildRotate(void);
 pattern_t *BuildSnowGlobe(void);
 pattern_t *BuildSparkle(void);
 pattern_t *BuildSolarCycle(void);
+pattern_t *BuildLogPose(void);
 
 #endif 
