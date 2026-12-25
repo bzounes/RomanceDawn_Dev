@@ -587,7 +587,7 @@ void LedTask(void *pvParameters)
                         }
                         //uint8_t apex = calc_apex(frame->g[0], frame->g[1], frame->g[2]);
                         float a = (2*3.14)*((float)params->phase/(float)params->period);
-                        vec3 up = {LED_GRAVITY[apex][0], LED_GRAVITY[apex][1], LED_GRAVITY[apex][3]};
+                        vec3 up = {LED_GRAVITY[apex][0], LED_GRAVITY[apex][1], LED_GRAVITY[apex][2]};
                         vec3 v = {-up.y, up.x, 0};
                         //rodrigues
                         vec3 pos1 = mul(up, cosf(a));

@@ -23,7 +23,7 @@ vec3 mul(vec3 a, float k)
 
 vec3 cross(vec3 a, vec3 b)
 {
-    return (vec3){a.y*b.z - a.z*b.y, a.x*b.z - a.z*b.x, a.x*b.y - a.y*b.x};
+    return (vec3){a.y*b.z - a.z*b.y, a.z*b.x - a.x*b.z, a.x*b.y - a.y*b.x};
 }
 
 float mag(vec3 a)
