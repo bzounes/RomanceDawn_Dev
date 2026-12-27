@@ -639,33 +639,20 @@ void LedTask(void *pvParameters)
                         // calculate position of each led and determine if there are above of bellow the horizion
                         uint8_t ldx = calc_closest(pos);
                         uint8_t mdx = calc_closest((vec3){-pos.x, -pos.y, -pos.z});
-                        float angle_deg = calc_grav_angle_deg(pos, ldx); // for debugging 
-                        ESP_LOGI("Solar","Pos - x: %.5f y:%.5f z:%.5f Phase: %d Period: %d a: %.5f Closest: %d Angle: %.5f", pos.x, pos.y, pos.z, params->phase, params->period, a, ldx, angle_deg);
+                        //float angle_deg = calc_grav_angle_deg(pos, ldx); // for debugging 
+                        //ESP_LOGI("Solar","Pos - x: %.5f y:%.5f z:%.5f Phase: %d Period: %d a: %.5f Closest: %d Angle: %.5f", pos.x, pos.y, pos.z, params->phase, params->period, a, ldx, angle_deg);
                         // calculate each led angle relative to the sun position
                         RGB c;
                         for (uint8_t idx = 0; idx < MAX_LED; idx++)
                         {
                             float led_ang = calc_grav_angle_deg((vec3){LED_GRAVITY[idx][0], LED_GRAVITY[idx][1], LED_GRAVITY[idx][2]}, ldx);
+                            float t = (led_ang - params->sunset_angle_low) / (params->sunset_angle_high - params->sunset_angle_low);
                             // 3 phases day, night and sunset
-                            if (led_ang < params->sunset_angle_high)
-                            {
-                                c = params->day;
-                            }
-                            else if (led_ang > params->sunset_angle_low)
-                            {
-                                // night phase
-                                c = params->night;
-                            }
-                            else
-                            {
-                                // sunset phase - blend between day and night depending on angle
-                                c = lerp(&params->sunset, led_ang > 90.0 ? &params->night : &params->day, (led_ang - params->sunset_angle_low) / (params->sunset_angle_high - params->sunset_angle_low));
-                                //c = RGBlend(params->day, params->night, (led_ang - params->sunset_angle_low) / (params->sunset_angle_high - params->sunset_angle_low) * 255);
-                            }
+                            c = lerp(&params->sunset, led_ang > 90.0 ? &params->night : &params->day, (t > 1.0 || t < 0.0) ? 1.0 : t);
                             c = ScaleBrightness(&c, led_state.brightness);
                             if (flash.active)
                             {
-                            c = RGBlend(c, *flash.clr, k*255);
+                                c = RGBlend(c, *flash.clr, k*255);
                             }
                             led_strip_set_pixel(strip, idx, c.r, c.g, c.b);    
                         }
