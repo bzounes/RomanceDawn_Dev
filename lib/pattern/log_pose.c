@@ -73,13 +73,6 @@ static vec3 any_perpendicular(vec3 n)
     return unit(flatten(ref, n), ref);
 }
 
-// Rodrigues rotation of v around the unit vector axis
-static vec3 rotate(vec3 v, vec3 axis, float angle)
-{
-    float c = cosf(angle);
-    vec3 out = add(mul(v, c), mul(cross(axis, v), sinf(angle)));
-    return add(out, mul(axis, dot(axis, v) * (1.0f - c)));
-}
 
 static float random_unit(void)
 {
@@ -191,10 +184,10 @@ void LogPoseUpdate(log_pose_param_t *p, const float acce[3], const float gyro[3]
     {
         vec3 axis = mul(rate, 1.0f / speed);
         float angle = -speed * dt;
-        p->up = rotate(p->up, axis, angle);
-        p->heading = rotate(p->heading, axis, angle);
-        p->needle = rotate(p->needle, axis, angle);
-        p->vel = rotate(p->vel, axis, angle);
+        p->up = rotate_vec3(p->up, axis, angle);
+        p->heading = rotate_vec3(p->heading, axis, angle);
+        p->needle = rotate_vec3(p->needle, axis, angle);
+        p->vel = rotate_vec3(p->vel, axis, angle);
     }
     // pull up toward gravity, but only when the globe is not being accelerated
     if (fabsf(amag - 1.0f) < 0.15f)
@@ -205,7 +198,7 @@ void LogPoseUpdate(log_pose_param_t *p, const float acce[3], const float gyro[3]
     // swing toward a new island
     float step = clampf(p->turn, -TURN_RATE * dt, TURN_RATE * dt);
     p->turn -= step;
-    p->heading = rotate(p->heading, p->up, step);
+    p->heading = rotate_vec3(p->heading, p->up, step);
     p->heading = unit(flatten(p->heading, p->up), any_perpendicular(p->up));
 
     // needle: a lightly damped spring on the surface of the globe, knocked by bumps

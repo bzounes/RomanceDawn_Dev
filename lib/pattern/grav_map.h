@@ -90,6 +90,7 @@ vec3 cross(vec3 a, vec3 b);
 vec3 add(vec3 a, vec3 b);
 vec3 mul(vec3 a, float k);
 float mag(vec3 a);
+vec3 rotate_vec3(vec3 v, vec3 axis, float angle);
 
 
 float calc_grav_distance(const float x, const float y, const float z, uint8_t ldx);

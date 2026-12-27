@@ -105,7 +105,7 @@ void LedTask(void *pvParameters)
             vTaskDelay(pdTICKS_TO_MS(1000));
         }
     }
-    pattern_t *patt_arr[PATTERN_COUNT] = { log_pose, solar, sparkle, snow, rotate, full, fire, soft};
+    pattern_t *patt_arr[PATTERN_COUNT] = {solar, log_pose, sparkle, snow, rotate, full, fire, soft};
     uint8_t pat_idx = 0;
     // initalize state tracking
     led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.15, 5000000, 
@@ -631,47 +631,106 @@ void LedTask(void *pvParameters)
                         }
                         vec3 v = {-params->up.y, params->up.x, 0};
                         //rodrigues
-                        vec3 pos1 = mul(params->up, cosf(a));
-                        //ESP_LOGI("Solar","Pos1 - x: %.5f y:%.5f z:%.5f", pos1.x, pos1.y, pos1.z);
-                        vec3 pos2 = mul(cross(params->up, v), sinf(a));
-                        vec3 pos3 = mul(mul(params->up,dot(params->up, v)),1 - cosf(a));
-                        vec3 pos = add(pos1, add(pos2,pos3));
+                        vec3 pos = rotate_vec3(params->up, v, a);
                         // calculate position of each led and determine if there are above of bellow the horizion
                         uint8_t ldx = calc_closest(pos);
                         uint8_t mdx = calc_closest((vec3){-pos.x, -pos.y, -pos.z});
-                        //float angle_deg = calc_grav_angle_deg(pos, ldx); // for debugging 
+                        float angle_deg = calc_grav_angle_deg(pos, apex); // position angle relative to sun position
                         //ESP_LOGI("Solar","Pos - x: %.5f y:%.5f z:%.5f Phase: %d Period: %d a: %.5f Closest: %d Angle: %.5f", pos.x, pos.y, pos.z, params->phase, params->period, a, ldx, angle_deg);
                         // calculate each led angle relative to the sun position
                         RGB c;
+                        // render background color
+                        if (angle_deg < params->sunset_angle_low)
+                        {
+                            //day time
+                            c = params->day;
+                        }
+                        else if (angle_deg > params->sunset_angle_high)
+                        {
+                            //night time
+                            c = params->night;
+                        }
+                        else
+                        {
+                            if (angle_deg < 90.0)
+                            {
+                                c = lerp(&params->day, &params->sunset, (angle_deg - params->sunset_angle_low)/(90.0 - params->sunset_angle_low));
+                            }
+                            else
+                            {
+                                float p = (params->sunset_angle_high - angle_deg)/(params->sunset_angle_high - 90.0);
+                                c = lerp(&params->night, &params->sunset, p);
+                                ESP_LOGI("Solar", "Sunset Phase %.2f Angle: %.2f", p, angle_deg);  
+                            }
+                        }
+                        // set led colors
                         for (uint8_t idx = 0; idx < MAX_LED; idx++)
                         {
-                            float led_ang = calc_grav_angle_deg((vec3){LED_GRAVITY[idx][0], LED_GRAVITY[idx][1], LED_GRAVITY[idx][2]}, ldx);
-                            float t = (led_ang - params->sunset_angle_low) / (params->sunset_angle_high - params->sunset_angle_low);
-                            // 3 phases day, night and sunset
-                            c = lerp(&params->sunset, led_ang > 90.0 ? &params->night : &params->day, (t > 1.0 || t < 0.0) ? 1.0 : t);
-                            c = ScaleBrightness(&c, led_state.brightness);
+                            RGB cs;
+                            // check if rendering sun or mood
+                            if (angle_deg > params->sunset_angle_high)
+                            {
+                                //rendering moon
+                                if (idx == mdx)
+                                {
+                                    cs = ScaleBrightness(&params->moon, led_state.brightness);
+                                }
+                                else
+                                {
+                                    cs = ScaleBrightness(&c, led_state.brightness);
+                                }
+                            }
+                            else if (angle_deg < params->sunset_angle_low)
+                            {
+                                if(idx == ldx)
+                                {
+                                    cs = ScaleBrightness(&params->sun, led_state.brightness);
+                                }
+                                else
+                                {
+                                    cs = ScaleBrightness(&c, led_state.brightness);
+                                }
+                            }
+                            else
+                            {
+                                // inbetween so render both
+                                if (idx == ldx)
+                                {
+                                    if (angle_deg < 90.0)
+                                    {
+                                        // transition sun to sunset color
+                                        RGB csun = lerp(&params->sun, &params->sunset, (angle_deg - params->sunset_angle_low)/(90.0 - params->sunset_angle_low));
+                                        cs = ScaleBrightness(&csun, led_state.brightness);
+                                    }
+                                    else
+                                    {
+                                        cs = ScaleBrightness(&c, led_state.brightness);
+                                    }
+                                }
+                                else if (idx == mdx)
+                                {
+                                    if (angle_deg > 90.0)
+                                    {
+                                        // transition sun to sunset color
+                                        RGB cmoon = lerp(&params->moon, &params->sunset, (params->sunset_angle_high - angle_deg)/(params->sunset_angle_high - 90.0));
+                                        cs = ScaleBrightness(&cmoon, led_state.brightness);
+                                    }
+                                    else
+                                    {
+                                        cs = ScaleBrightness(&c, led_state.brightness);
+                                    }
+                                }
+                                else
+                                {
+                                    cs = ScaleBrightness(&c, led_state.brightness);
+                                }
+                            }
                             if (flash.active)
                             {
-                                c = RGBlend(c, *flash.clr, k*255);
+                                cs = RGBlend(cs, *flash.clr, k*255);
                             }
-                            led_strip_set_pixel(strip, idx, c.r, c.g, c.b);    
+                            led_strip_set_pixel(strip, idx, cs.r, cs.g, cs.b);    
                         }
-                        //set sun
-                        c = params->sun;
-                        c = ScaleBrightness(&c, led_state.brightness);
-                        if (flash.active)
-                        {
-                            c = RGBlend(c, *flash.clr, k*255);
-                        }
-                        led_strip_set_pixel(strip, ldx, c.r, c.g, c.b);
-                        // set moon
-                        c = params->moon;
-                        c = ScaleBrightness(&c, led_state.brightness);
-                        if (flash.active)
-                        {
-                            c = RGBlend(c, *flash.clr, k*255);
-                        }
-                        led_strip_set_pixel(strip, mdx, c.r, c.g, c.b);
                         params->phase++;
                         if(params->phase > params->period)
                         {

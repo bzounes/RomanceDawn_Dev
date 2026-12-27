@@ -31,6 +31,14 @@ float mag(vec3 a)
     return sqrtf(powf(a.x,2) + powf(a.y,2) + powf(a.z,2));
 }
 
+// Rodrigues rotation of v around the unit vector axis
+vec3 rotate_vec3(vec3 v, vec3 axis, float angle)
+{
+    float c = cosf(angle);
+    vec3 out = add(mul(v, c), mul(cross(axis, v), sinf(angle)));
+    return add(out, mul(axis, dot(axis, v) * (1.0f - c)));
+}
+
 float calc_grav_angle_deg(vec3 pos, uint8_t ldx)
 {
     vec3 up = {LED_GRAVITY[ldx][0], LED_GRAVITY[ldx][1], LED_GRAVITY[ldx][2]};
