@@ -232,7 +232,18 @@ void LedTask(void *pvParameters)
                             {
                                 ((snow_param_t *)led_state.pat->params)->density = 0.001;
                             }
-                            break;                                                         
+                            break;
+                        case PNAME_SOLAR:
+                            ((solar_param_t *)led_state.pat->params)->period += (int16_t)data.rot.angle;
+                            if (((solar_param_t *)led_state.pat->params)->period > 5000)
+                            {
+                                ((solar_param_t *)led_state.pat->params)->period = 5000;
+                            }
+                            else if (((solar_param_t *)led_state.pat->params)->period < 8)
+                            {
+                                ((solar_param_t *)led_state.pat->params)->period = 8;
+                            }
+                            break;
                         default:
                             led_state.tempo += (uint64_t)data.rot.angle*1000;
                             if(led_state.tempo > 10000000)
@@ -554,60 +565,93 @@ void LedTask(void *pvParameters)
                 {
                     gesture_frame_t *frame = eng_data.current_frame;
                     solar_param_t *params = (solar_param_t *)led_state.pat->params;
-                    vec3 east = params->east;
                     
                     if (frame != NULL) // use gravity to determine apex
                     {
                         ResetLED(strip);
                         uint8_t apex;
                         float dist = 9999.9f;
-                        RGB c;
+                        // calculate apex led based on gravity
                         for (uint8_t idx = 0; idx < MAX_LED; idx++)
                         {
-                            float newdist = calc_grav_distance(frame->g[0], frame->g[1], frame->g[2], idx);
-                            if (newdist < params->horiz)
+                            float newdist;
+                            if(led_state.locked)
                             {
-                                c = params->day;
+                                newdist = calc_grav_distance(params->up.x, params->up.y, params->up.z, idx);
                             }
                             else
                             {
-                                c= params->night;
+                                newdist = calc_grav_distance(frame->g[0], frame->g[1], frame->g[2], idx);
                             }
-                            c = ScaleBrightness(&c, led_state.brightness);
-                            if (flash.active)
-                            {
-                                c = RGBlend(c, *flash.clr, k*255);
-                            }
-                            led_strip_set_pixel(strip, idx, c.r, c.g, c.b);\
+                            
                             if(newdist < dist)
                             {
                                 dist = newdist;
                                 apex = idx;
                             }
                         }
-                        //uint8_t apex = calc_apex(frame->g[0], frame->g[1], frame->g[2]);
+                        // calculate sun position based on phase and period
                         float a = (2*3.14)*((float)params->phase/(float)params->period);
-                        vec3 up = {LED_GRAVITY[apex][0], LED_GRAVITY[apex][1], LED_GRAVITY[apex][2]};
-                        vec3 v = {-up.y, up.x, 0};
+                        if (!led_state.locked)
+                        {
+                            params->up = (vec3){LED_GRAVITY[apex][0], LED_GRAVITY[apex][1], LED_GRAVITY[apex][2]};
+                        }
+                        vec3 v = {-params->up.y, params->up.x, 0};
                         //rodrigues
-                        vec3 pos1 = mul(up, cosf(a));
+                        vec3 pos1 = mul(params->up, cosf(a));
                         //ESP_LOGI("Solar","Pos1 - x: %.5f y:%.5f z:%.5f", pos1.x, pos1.y, pos1.z);
-                        vec3 pos2 = mul(cross(up, v), sinf(a));
-                        vec3 pos3 = mul(mul(up,dot(up, v)),1 - cosf(a));
+                        vec3 pos2 = mul(cross(params->up, v), sinf(a));
+                        vec3 pos3 = mul(mul(params->up,dot(params->up, v)),1 - cosf(a));
                         vec3 pos = add(pos1, add(pos2,pos3));
                         // calculate position of each led and determine if there are above of bellow the horizion
-                        /*
-                        vec3 pos = mul(up, (cosf((2*3.14)*(params->phase)/(params->period))));
-                        */
                         uint8_t ldx = calc_closest(pos);
-                        ESP_LOGI("Solar","Pos - x: %.5f y:%.5f z:%.5f Phase: %d Period: %d a: %.5f Closest: %d", pos.x, pos.y, pos.z, params->phase, params->period, a, ldx);
+                        uint8_t mdx = calc_closest((vec3){-pos.x, -pos.y, -pos.z});
+                        float angle_deg = calc_grav_angle_deg(pos, ldx); // for debugging 
+                        ESP_LOGI("Solar","Pos - x: %.5f y:%.5f z:%.5f Phase: %d Period: %d a: %.5f Closest: %d Angle: %.5f", pos.x, pos.y, pos.z, params->phase, params->period, a, ldx, angle_deg);
+                        // calculate each led angle relative to the sun position
+                        RGB c;
+                        for (uint8_t idx = 0; idx < MAX_LED; idx++)
+                        {
+                            float led_ang = calc_grav_angle_deg((vec3){LED_GRAVITY[idx][0], LED_GRAVITY[idx][1], LED_GRAVITY[idx][2]}, ldx);
+                            // 3 phases day, night and sunset
+                            if (led_ang < params->sunset_angle_high)
+                            {
+                                c = params->day;
+                            }
+                            else if (led_ang > params->sunset_angle_low)
+                            {
+                                // night phase
+                                c = params->night;
+                            }
+                            else
+                            {
+                                // sunset phase - blend between day and night depending on angle
+                                c = lerp(&params->sunset, led_ang > 90.0 ? &params->night : &params->day, (led_ang - params->sunset_angle_low) / (params->sunset_angle_high - params->sunset_angle_low));
+                                //c = RGBlend(params->day, params->night, (led_ang - params->sunset_angle_low) / (params->sunset_angle_high - params->sunset_angle_low) * 255);
+                            }
+                            c = ScaleBrightness(&c, led_state.brightness);
+                            if (flash.active)
+                            {
+                            c = RGBlend(c, *flash.clr, k*255);
+                            }
+                            led_strip_set_pixel(strip, idx, c.r, c.g, c.b);    
+                        }
+                        //set sun
                         c = params->sun;
+                        c = ScaleBrightness(&c, led_state.brightness);
                         if (flash.active)
                         {
                             c = RGBlend(c, *flash.clr, k*255);
                         }
-                        c = ScaleBrightness(&c, led_state.brightness);
                         led_strip_set_pixel(strip, ldx, c.r, c.g, c.b);
+                        // set moon
+                        c = params->moon;
+                        c = ScaleBrightness(&c, led_state.brightness);
+                        if (flash.active)
+                        {
+                            c = RGBlend(c, *flash.clr, k*255);
+                        }
+                        led_strip_set_pixel(strip, mdx, c.r, c.g, c.b);
                         params->phase++;
                         if(params->phase > params->period)
                         {

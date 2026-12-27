@@ -95,6 +95,7 @@ float mag(vec3 a);
 float calc_grav_distance(const float x, const float y, const float z, uint8_t ldx);
 uint8_t calc_apex(const float x, const float y, const float z);
 uint8_t calc_closest(vec3 pos);
+float calc_grav_angle_deg(vec3 pos, uint8_t ldx);
 led_mask_t calc_in_range(const float x, const float y, const float z, float range);
 led_mask_t calc_out_range(const float x, const float y, const float z, float range);
 led_mask_t calc_within_range(const float x, const float y, const float z, float upper, float lower);

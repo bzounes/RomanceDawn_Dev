@@ -31,6 +31,12 @@ float mag(vec3 a)
     return sqrtf(powf(a.x,2) + powf(a.y,2) + powf(a.z,2));
 }
 
+float calc_grav_angle_deg(vec3 pos, uint8_t ldx)
+{
+    vec3 up = {LED_GRAVITY[ldx][0], LED_GRAVITY[ldx][1], LED_GRAVITY[ldx][2]};
+    return acosf(dot(up, pos) / (mag(up) * mag(pos))) * 180.0f / 3.14159265f;
+}
+
 float calc_grav_distance(const float x, const float y, const float z, uint8_t ldx)
 {
     return sqrt(powf(x - LED_GRAVITY[ldx][0],2) + powf(y - LED_GRAVITY[ldx][1],2) + powf(z - LED_GRAVITY[ldx][2],2));

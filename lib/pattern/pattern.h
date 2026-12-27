@@ -60,11 +60,14 @@ typedef struct
     RGB night;
     RGB day;
     RGB glow;
+    RGB sunset;
     RGB sun;
+    RGB moon;
+    vec3 up;
     int16_t period;
     int16_t phase;
-    float horiz;
-    vec3 east;
+    float sunset_angle_high;
+    float sunset_angle_low;
 }solar_param_t;
 
 
