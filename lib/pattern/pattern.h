@@ -12,19 +12,7 @@
 #include "palette.h"
 #include "grav_map.h"
 #include "log_pose.h"
-
-typedef struct
-{
-    float upper; // Upper range
-    float mid; // Middle range
-    RGB uc; // upper color
-    RGB mc; // middle color
-    RGB lc; // lower color
-    RGB cc; // crackle color
-    float crackle; // crackle chance
-    int16_t period; // how many cycles for the pattern to refresh
-    float mag; //threshold deviation magnitude
-} fire_param_t;
+#include "fire.h"
 
 typedef struct 
 {

@@ -122,8 +122,6 @@ void LedTask(void *pvParameters)
     const RGB *startClr;
     const RGB *targClr;
     RGB clrTarget = {255, 0, 0};
-    //led_map_t lmap = {NULL, 0};
-    //float brightness = 0.25;
     Flash flash = {esp_timer_get_time(), 500000, false, &clr_flash};
     int16_t cycle_counter = 0;
     //int64_t start_us, end_us;
@@ -191,15 +189,7 @@ void LedTask(void *pvParameters)
                     switch (led_state.pat->name)
                     {
                         case PNAME_FIRE:
-                            ((fire_param_t *)led_state.pat->params)->period += (int16_t)data.rot.angle;
-                            if (((fire_param_t *)led_state.pat->params)->period > 10000)
-                            {
-                                ((fire_param_t *)led_state.pat->params)->period = 10000;
-                            }
-                            else if (((fire_param_t *)led_state.pat->params)->period < 50)
-                            {
-                                ((fire_param_t *)led_state.pat->params)->period = 50;
-                            }
+                            FireAdjutsTempo((fire_param_t *)led_state.pat->params, data.rot.angle);
                             break;
                         case PNAME_ROTATE:
                             ((rotate_param_t *)led_state.pat->params)->period += (int16_t)data.rot.angle;
@@ -474,34 +464,20 @@ void LedTask(void *pvParameters)
                         {
                             ResetLED(strip);
                             fire_param_t *params = (fire_param_t *)led_state.pat->params;
-                            float dist;
-                            RGB fclr;
                             float upper_thresh = params->upper + params->mag*sin((2*3.14)*(cycle_counter)/params->period);
                             float mid_thresh = params->mid + params->mag*sin((2*3.14)*(cycle_counter)/params->period);
                             // batch calculate distance from apex
+                            float dist;
                             for (uint8_t ldx = 0; ldx < MAX_LED; ldx++)
                             {
                                 dist = calc_grav_distance(frame->acce[0], frame->acce[1], frame->acce[2], ldx);
-                                if (dist <= upper_thresh)
-                                {
-                                    fclr = roll_random_float(params->crackle) ? RGBlend(params->uc, params->cc, esp_random() % 100) : params->uc;
-                                    fclr = ScaleBrightness(&fclr, led_state.brightness);
-                                }
-                                else if (dist <= mid_thresh && dist > upper_thresh)
-                                {
-                                    fclr = params->mc;
-                                    fclr = ScaleBrightness(&fclr, led_state.brightness);
-                                }
-                                else
-                                {     
-                                    fclr = params->lc;
-                                    fclr = ScaleBrightness(&fclr, led_state.brightness);
-                                }
+                                RGB fclr = FireRender(params, upper_thresh, mid_thresh, dist);
                                 //if flash active
                                 if (flash.active)
                                 {
                                     fclr = RGBlend(fclr, *flash.clr, k*255);
                                 }
+                                fclr = ScaleBrightness(&fclr, led_state.brightness);
                                 led_strip_set_pixel(strip, ldx, fclr.r, fclr.g, fclr.b);
                                 cycle_counter++;
                                 if (cycle_counter == params->period)
