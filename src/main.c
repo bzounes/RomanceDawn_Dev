@@ -27,7 +27,7 @@
 #define LED_REF 2 // release every 10 ms for 100 hz
 #define MPU_REF 2 // release every 20 ms for 50 hz
 #define PKT_SIZE 4
-#define PATTERN_COUNT 7
+#define PATTERN_COUNT 8
 
 #define IMU_STREAM 0
 #define LED_ENABLE 1
@@ -96,7 +96,8 @@ void LedTask(void *pvParameters)
     pattern_t *snow = BuildSnowGlobe();
     pattern_t *sparkle = BuildSparkle();
     pattern_t *solar = BuildSolarCycle();
-    if (fire == NULL || full == NULL || soft == NULL || rotate == NULL || snow == NULL || sparkle == NULL || solar == NULL)
+    pattern_t *log_pose = BuildLogPose();
+    if (fire == NULL || full == NULL || soft == NULL || rotate == NULL || snow == NULL || sparkle == NULL || solar == NULL || log_pose == NULL)
     {
         while(true)
         {
@@ -104,7 +105,7 @@ void LedTask(void *pvParameters)
             vTaskDelay(pdTICKS_TO_MS(1000));
         }
     }
-    pattern_t *patt_arr[PATTERN_COUNT] = {solar, sparkle, snow, rotate, full, fire, soft};
+    pattern_t *patt_arr[PATTERN_COUNT] = { log_pose, solar, sparkle, snow, rotate, full, fire, soft};
     uint8_t pat_idx = 0;
     // initalize state tracking
     led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.15, 5000000, 
@@ -242,6 +243,13 @@ void LedTask(void *pvParameters)
                             else if (((solar_param_t *)led_state.pat->params)->period < 8)
                             {
                                 ((solar_param_t *)led_state.pat->params)->period = 8;
+                            }
+                            break;
+                        case PNAME_LOG_POSE:
+                            // one full turn is 10 minutes. Ignore gyro bias at rest
+                            if (fabsf(data.rot.w) > 5.0f)
+                            {
+                                LogPoseAdjustVoyage((log_pose_param_t *)led_state.pat->params, data.rot.angle*(600.0f/360.0f));
                             }
                             break;
                         default:
@@ -556,6 +564,31 @@ void LedTask(void *pvParameters)
                         }
                         c = ScaleBrightness(&c, led_state.brightness);
                         led_strip_set_pixel(strip, idx, c.r, c.g, c.b);                        
+                    }
+                }
+                else if (led_state.pat->name == PNAME_LOG_POSE)
+                {
+                    log_pose_param_t *params = (log_pose_param_t *)led_state.pat->params;
+                    gesture_frame_t *frame = eng_data.current_frame;
+                    if (frame != NULL)
+                    {
+                        LogPoseUpdate((log_pose_param_t *)led_state.pat->params, frame->acce, frame->gyro, frame->jerk, frame->ts);
+                    }
+                    if (led_state.pat->name == PNAME_LOG_POSE && params->ready)
+                    {
+                        RGB frame_clr[MAX_LED];
+                        ESP_LOGI("LogPose", "Rendering frame");
+                        LogPoseRender(params, frame_clr);
+                        for (uint8_t idx = 0; idx < MAX_LED; idx++)
+                        {
+                            RGB c = frame_clr[idx];
+                            if (flash.active)
+                            {
+                                c = RGBlend(c, *flash.clr, k*255);
+                            }
+                            c = ScaleBrightness(&c, led_state.brightness);
+                            led_strip_set_pixel(strip, idx, c.r, c.g, c.b);
+                        }
                     }
                 }
             }
