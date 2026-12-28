@@ -189,18 +189,10 @@ void LedTask(void *pvParameters)
                     switch (led_state.pat->name)
                     {
                         case PNAME_FIRE:
-                            FireAdjutsTempo((fire_param_t *)led_state.pat->params, data.rot.angle);
+                            FireAdjutsTempo((fire_param_t *)led_state.pat->params, (int16_t)data.rot.angle);
                             break;
                         case PNAME_ROTATE:
-                            ((rotate_param_t *)led_state.pat->params)->period += (int16_t)data.rot.angle;
-                            if (((rotate_param_t *)led_state.pat->params)->period > 500)
-                            {
-                                ((rotate_param_t *)led_state.pat->params)->period = 500;
-                            }
-                            else if (((rotate_param_t *)led_state.pat->params)->period < 5)
-                            {
-                                ((rotate_param_t *)led_state.pat->params)->period = 5;
-                            }
+                            RotateAdjustTempo((rotate_param_t *)led_state.pat->params, (int16_t)data.rot.angle);
                             break;
                         case PNAME_SPARKLE:
                             ((sparkle_param_t *)led_state.pat->params)->density += (float)data.rot.angle/1000.0f;
@@ -416,23 +408,9 @@ void LedTask(void *pvParameters)
                 if (led_state.pat->name == PNAME_ROTATE)
                 {
                     rotate_param_t *params = (rotate_param_t *)led_state.pat->params;
-                    uint8_t pdx = params->phase;
                     for (uint8_t idx = 0; idx < 8; idx++)
                     {
-                        uint8_t tdx = pdx + idx;
-                        uint8_t ndx = tdx + 1;
-                        if (tdx >= led_state.palette.size)
-                        {
-                            tdx = tdx % led_state.palette.size;
-                        }
-                        if (ndx >= led_state.palette.size)
-                        {
-                            ndx = ndx % led_state.palette.size ;
-                        }
-                        RGB bclr = led_state.palette.pal[tdx];
-                        RGB nclr = led_state.palette.pal[ndx];
-                        //ESP_LOGI("ROTATE","Pahse: %d tdx: %d ndx: %d idx: %d period: %d" , pdx, tdx, ndx, idx, params->period);
-                        RGB oclr = lerp(&bclr, &nclr, (1 - cos((cycle_counter*3.14)/params->period))/2);
+                        RGB oclr = RotateUpdate(params->phase, idx, led_state.palette.size, led_state.palette.pal, cycle_counter, params->period);
                         //if flash active
                         if (flash.active)
                         {

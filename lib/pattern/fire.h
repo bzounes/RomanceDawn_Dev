@@ -5,9 +5,8 @@
 //
 #ifndef FIRE_H
 #define FIRE_H
+#include "stdlib.h"
 #include "led_control.h"
-#include "gestures_engine.h"
-
 typedef struct
 {
     float upper; // Upper range

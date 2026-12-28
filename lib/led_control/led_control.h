@@ -12,7 +12,7 @@
 #define MAX_LED 60
 // LED Segments definitions
 #define LED_S1_START 0
-#define LED_S1_END 7
+#define LED_S1_END 8
 #define LED_S2_START 9
 #define LED_S2_END 16
 #define LED_S3_START 17

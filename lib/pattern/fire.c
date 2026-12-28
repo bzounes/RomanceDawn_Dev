@@ -7,6 +7,7 @@
 #include "fire.h"
 #include "grav_map.h"
 #include "esp_random.h"
+
 static inline int16_t min_int(int16_t a, int16_t b)
 {
     return (a < b) ? a : b;

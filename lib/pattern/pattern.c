@@ -158,8 +158,7 @@ pattern_t *BuildRotate(void)
     {
         return NULL;
     }
-    params->period = 20;
-    params->phase = 0;
+    RotateInit(params);
     output->disp = true;
     output->pat = pat;
     output->pdx = 0;

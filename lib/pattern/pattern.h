@@ -13,18 +13,13 @@
 #include "grav_map.h"
 #include "log_pose.h"
 #include "fire.h"
+#include "rotate.h"
 
 typedef struct 
 {
     palette_t pal;
     float divsize;
 }soft_param_t;
-
-typedef struct 
-{
-    int16_t period;
-    uint8_t phase;
-}rotate_param_t;
 
 typedef struct 
 {
