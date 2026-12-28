@@ -596,7 +596,7 @@ void LedTask(void *pvParameters)
         base_time = effect_start - base_start;
         effect_time = render_start - effect_start;
         render_time = end_time - render_start;
-        //ESP_LOGI("LED_TASK", "Total Time: %lld Base Time: %lld Effect Time: %lld Render Time: %lld", total_time, base_time, effect_time, render_time);
+        ESP_LOGI("LED_TASK", "Total Time: %lld Base Time: %lld Effect Time: %lld Render Time: %lld", total_time, base_time, effect_time, render_time);
     }
 
      
@@ -753,7 +753,7 @@ void MpuTask(void *pvParameters)
             
         }
         total_time = esp_timer_get_time() - read_start;
-        ESP_LOGI("MPU_Task","Read Time: %lld Gesture Time: %lld Total Time: %lld", read_time, gesture_time, total_time); 
+        //ESP_LOGI("MPU_Task","Read Time: %lld Gesture Time: %lld Total Time: %lld", read_time, gesture_time, total_time); 
     }
 }
 
