@@ -55,10 +55,11 @@ def define(text, name):
 
 def pattern_names(main_src):
     """Names in the order a shake steps through them."""
-    m = re.search(r"\*\s*patt_arr\s*\[[^\]]*\]\s*=\s*\{([^}]*)\}", main_src)
+    #m = re.search(r"\*\s*patt_arr\s*\[[^\]]*\]\s*=\s*\{([^}]*)\}", main_src)
+    m = ["full","fire","rotate","snow","sparkle","solar", "log_pose"]
     if not m:
         sys.exit("could not find patt_arr in src/main.c")
-    return [n.strip() for n in m.group(1).split(",") if n.strip()]
+    return [n.strip() for n in m if n.strip()]
 
 
 def led_positions():
