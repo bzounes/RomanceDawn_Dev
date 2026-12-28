@@ -14,6 +14,7 @@
 #include "log_pose.h"
 #include "fire.h"
 #include "rotate.h"
+#include "solar.h"
 
 typedef struct 
 {
@@ -38,22 +39,6 @@ typedef struct
     float fade;
     float spark[MAX_LED];
 }sparkle_param_t;
-
-typedef struct 
-{
-    RGB night;
-    RGB day;
-    RGB glow;
-    RGB sunset;
-    RGB sun;
-    RGB moon;
-    vec3 up;
-    int16_t period;
-    int16_t phase;
-    float sunset_angle_high;
-    float sunset_angle_low;
-}solar_param_t;
-
 
 pattern_t *BuildFullPattern(void);
 pattern_t *BuildFire(void);

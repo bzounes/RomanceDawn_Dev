@@ -217,15 +217,7 @@ void LedTask(void *pvParameters)
                             }
                             break;
                         case PNAME_SOLAR:
-                            ((solar_param_t *)led_state.pat->params)->period += (int16_t)data.rot.angle;
-                            if (((solar_param_t *)led_state.pat->params)->period > 5000)
-                            {
-                                ((solar_param_t *)led_state.pat->params)->period = 5000;
-                            }
-                            else if (((solar_param_t *)led_state.pat->params)->period < 8)
-                            {
-                                ((solar_param_t *)led_state.pat->params)->period = 8;
-                            }
+                            SolarAdjustTempo((solar_param_t *)led_state.pat->params, (int16_t)data.rot.angle);
                             break;
                         case PNAME_LOG_POSE:
                             // one full turn is 10 minutes. Ignore gyro bias at rest
@@ -555,134 +547,22 @@ void LedTask(void *pvParameters)
                     
                     if (frame != NULL) // use gravity to determine apex
                     {
-                        ResetLED(strip);
-                        uint8_t apex;
-                        float dist = 9999.9f;
                         // calculate apex led based on gravity
+                        if (!led_state.locked && frame->amag < 1.1)
+                        {
+                            SolarCalcApex(params, frame);
+                        }
+                        float angle_deg = SolarCalcAngle(params);
+                        RGB c = SolarBackgroundColor(params, angle_deg);
+                        // set led colors and render the scene
                         for (uint8_t idx = 0; idx < MAX_LED; idx++)
                         {
-                            float newdist;
-                            if(led_state.locked)
-                            {
-                                newdist = calc_grav_distance(params->up.x, params->up.y, params->up.z, idx);
-                            }
-                            else
-                            {
-                                newdist = calc_grav_distance(frame->g[0], frame->g[1], frame->g[2], idx);
-                            }
-                            
-                            if(newdist < dist)
-                            {
-                                dist = newdist;
-                                apex = idx;
-                            }
-                        }
-                        // calculate sun position based on phase and period
-                        float a = (2*3.14)*((float)params->phase/(float)params->period);
-                        if (!led_state.locked)
-                        {
-                            params->up = (vec3){LED_GRAVITY[apex][0], LED_GRAVITY[apex][1], LED_GRAVITY[apex][2]};
-                        }
-                        vec3 v = {-params->up.y, params->up.x, 0};
-                        //rodrigues
-                        vec3 pos = rotate_vec3(params->up, v, a);
-                        // calculate position of each led and determine if there are above of bellow the horizion
-                        uint8_t ldx = calc_closest(pos);
-                        uint8_t mdx = calc_closest((vec3){-pos.x, -pos.y, -pos.z});
-                        float angle_deg = calc_grav_angle_deg(pos, apex); // position angle relative to sun position
-                        //ESP_LOGI("Solar","Pos - x: %.5f y:%.5f z:%.5f Phase: %d Period: %d a: %.5f Closest: %d Angle: %.5f", pos.x, pos.y, pos.z, params->phase, params->period, a, ldx, angle_deg);
-                        // calculate each led angle relative to the sun position
-                        RGB c;
-                        // render background color
-                        if (angle_deg < params->sunset_angle_low)
-                        {
-                            //day time
-                            c = params->day;
-                        }
-                        else if (angle_deg > params->sunset_angle_high)
-                        {
-                            //night time
-                            c = params->night;
-                        }
-                        else
-                        {
-                            if (angle_deg < 90.0)
-                            {
-                                c = lerp(&params->day, &params->sunset, (angle_deg - params->sunset_angle_low)/(90.0 - params->sunset_angle_low));
-                            }
-                            else
-                            {
-                                float p = (params->sunset_angle_high - angle_deg)/(params->sunset_angle_high - 90.0);
-                                c = lerp(&params->night, &params->sunset, p);
-                                ESP_LOGI("Solar", "Sunset Phase %.2f Angle: %.2f", p, angle_deg);  
-                            }
-                        }
-                        // set led colors
-                        for (uint8_t idx = 0; idx < MAX_LED; idx++)
-                        {
-                            RGB cs;
-                            // check if rendering sun or mood
-                            if (angle_deg > params->sunset_angle_high)
-                            {
-                                //rendering moon
-                                if (idx == mdx)
-                                {
-                                    cs = ScaleBrightness(&params->moon, led_state.brightness);
-                                }
-                                else
-                                {
-                                    cs = ScaleBrightness(&c, led_state.brightness);
-                                }
-                            }
-                            else if (angle_deg < params->sunset_angle_low)
-                            {
-                                if(idx == ldx)
-                                {
-                                    cs = ScaleBrightness(&params->sun, led_state.brightness);
-                                }
-                                else
-                                {
-                                    cs = ScaleBrightness(&c, led_state.brightness);
-                                }
-                            }
-                            else
-                            {
-                                // inbetween so render both
-                                if (idx == ldx)
-                                {
-                                    if (angle_deg < 90.0)
-                                    {
-                                        // transition sun to sunset color
-                                        RGB csun = lerp(&params->sun, &params->sunset, (angle_deg - params->sunset_angle_low)/(90.0 - params->sunset_angle_low));
-                                        cs = ScaleBrightness(&csun, led_state.brightness);
-                                    }
-                                    else
-                                    {
-                                        cs = ScaleBrightness(&c, led_state.brightness);
-                                    }
-                                }
-                                else if (idx == mdx)
-                                {
-                                    if (angle_deg > 90.0)
-                                    {
-                                        // transition sun to sunset color
-                                        RGB cmoon = lerp(&params->moon, &params->sunset, (params->sunset_angle_high - angle_deg)/(params->sunset_angle_high - 90.0));
-                                        cs = ScaleBrightness(&cmoon, led_state.brightness);
-                                    }
-                                    else
-                                    {
-                                        cs = ScaleBrightness(&c, led_state.brightness);
-                                    }
-                                }
-                                else
-                                {
-                                    cs = ScaleBrightness(&c, led_state.brightness);
-                                }
-                            }
+                            RGB cs = SolarRenderScene(params, angle_deg, c, idx);
                             if (flash.active)
                             {
                                 cs = RGBlend(cs, *flash.clr, k*255);
                             }
+                            cs = ScaleBrightness(&cs, led_state.brightness);
                             led_strip_set_pixel(strip, idx, cs.r, cs.g, cs.b);    
                         }
                         params->phase++;

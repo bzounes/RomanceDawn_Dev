@@ -39,10 +39,9 @@ vec3 rotate_vec3(vec3 v, vec3 axis, float angle)
     return add(out, mul(axis, dot(axis, v) * (1.0f - c)));
 }
 
-float calc_grav_angle_deg(vec3 pos, uint8_t ldx)
+float calc_grav_angle_deg(vec3 pos, vec3 ref)
 {
-    vec3 up = {LED_GRAVITY[ldx][0], LED_GRAVITY[ldx][1], LED_GRAVITY[ldx][2]};
-    return acosf(dot(up, pos) / (mag(up) * mag(pos))) * 180.0f / 3.14159265f;
+    return acosf(dot(ref, pos) / (mag(ref) * mag(pos))) * 180.0f / 3.14159265f;
 }
 
 float calc_grav_distance(const float x, const float y, const float z, uint8_t ldx)

@@ -293,18 +293,7 @@ pattern_t *BuildSolarCycle(void)
     {
         return NULL;
     }
-    params->night = (RGB){0,0,25};
-    params->day = (RGB){90, 160, 255};
-    params->glow = (RGB){255, 90, 20};
-    params->sunset = (RGB){255, 100, 50};
-    params->sun = (RGB){255, 220, 40};
-    params->period = 5000;
-    params->phase = 0;
-    params->moon = (RGB){200, 200, 200};
-    params->sunset_angle_low = 75;
-    params->sunset_angle_high = 105;
-    params->up = (vec3){0, 0, 1};
-    
+    SolarInit(params);
 
     output->disp = true;
     output->pat = pat;
