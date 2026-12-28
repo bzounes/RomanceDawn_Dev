@@ -107,7 +107,7 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
         eng->gest = imp_ev;
         char buff[20];
         DecodeGesture(imp_ev, buff, sizeof(buff));
-        ESP_LOGI("ENGINE", "REPORTING %s", buff);
+        //ESP_LOGI("ENGINE", "REPORTING %s", buff);
     }
 
     return GESTURE_OK;

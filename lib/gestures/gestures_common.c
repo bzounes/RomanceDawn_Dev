@@ -143,3 +143,9 @@ void DecodeGesture(gesture_event_t gest, char *buff, size_t size)
         break;          
     };
 }
+
+void AddGestRot(gesture_rotation_t *rcv, const gesture_rotation_t src)
+{
+    rcv->angle += src.angle;
+    rcv->w += src.w;
+}

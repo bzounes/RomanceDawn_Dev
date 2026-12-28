@@ -68,5 +68,6 @@ gesture_frame_t *gesture_frame_init(void);
 void convert_acc_to_arr(mpu6050_acce_value_t *data, float *dst);
 void convert_gyr_to_arr(mpu6050_gyro_value_t *data, float *dst);
 void DecodeGesture(gesture_event_t gest, char *buff, size_t size);
+void AddGestRot(gesture_rotation_t *rcv, const gesture_rotation_t src);
 
 #endif

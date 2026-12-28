@@ -32,14 +32,13 @@ static void resolve_pending(gesture_impulse_t *i)
         float ratio = follow_up ? IMP_TAP2_POST_RATIO : IMP_POST_JERK_RATIO;
         if (gyro_mean > IMP_POST_GYRO || jerk_mean > ratio * p->peak)
         {       
-            ESP_LOGD(TAG, "tap rejected: peak %.2f post gyro %.0f post jerk %.2f",
-                     p->peak, gyro_mean, jerk_mean);
+            //ESP_LOGD(TAG, "tap rejected: peak %.2f post gyro %.0f post jerk %.2f", p->peak, gyro_mean, jerk_mean);
             return;
         }
     }
     i->tap_count = follow_up ? i->tap_count + 1 : 1;
     i->last_tap = p->t;
-    ESP_LOGD(TAG, "tap %d confirmed: peak %.2f", i->tap_count, p->peak);
+    //ESP_LOGD(TAG, "tap %d confirmed: peak %.2f", i->tap_count, p->peak);
 }
 
 gesture_impulse_t *gesture_impulse_init(void)
@@ -91,7 +90,7 @@ gesture_event_t gesture_impulse_update(gesture_impulse_t *i, const gesture_frame
     case IMP_SHAKE_IDLE: // currently not traking a potential shake
         if (i->shake_energy > IMP_SHAKE_ON)
         {
-            ESP_LOGD(TAG, "Potential shake detected. Start tracking");
+            //ESP_LOGD(TAG, "Potential shake detected. Start tracking");
             i->shake_state = IMP_SHAKE_RISING;
             i->shake_t0 = t;
         }
@@ -106,13 +105,13 @@ gesture_event_t gesture_impulse_update(gesture_impulse_t *i, const gesture_frame
             // energy sustained for minimum time
             i->shake_state = IMP_SHAKE_ACTIVE;
             ev = GESTURE_SHAKE;
-            ESP_LOGI(TAG, "SHAKE (energy %.2f)", i->shake_energy);
+            //ESP_LOGI(TAG, "SHAKE (energy %.2f)", i->shake_energy);
         }
         break;
     case IMP_SHAKE_ACTIVE:
         if (i->shake_energy < IMP_SHAKE_OFF) //energy has fallen off
         {
-            ESP_LOGD(TAG, "Shake rejected energy fell off (energy %.2f)", i->shake_energy);
+            //ESP_LOGD(TAG, "Shake rejected energy fell off (energy %.2f)", i->shake_energy);
             i->shake_state = IMP_SHAKE_IDLE;
             i->shake_hold_until = t + IMP_SHAKE_HOLD_US; //wait for residual
         }
@@ -161,7 +160,7 @@ gesture_event_t gesture_impulse_update(gesture_impulse_t *i, const gesture_frame
     {
         i->pend = (imp_pending_t){.active = true, .t = t, .peak = j};
         i->refractory_until = t + IMP_REFRACTORY_US;
-        ESP_LOGD(TAG, "tap candidate: jerk %.2f bg %.2f gyro bg %.0f", j, jerk_bg, gyro_bg);
+        //ESP_LOGD(TAG, "tap candidate: jerk %.2f bg %.2f gyro bg %.0f", j, jerk_bg, gyro_bg);
     }
     // no further taps are available to join the train
     if (!i->pend.active && i->tap_count > 0 && (t - i->last_tap) > IMP_TAP_GAP_US)
@@ -176,7 +175,7 @@ gesture_event_t gesture_impulse_update(gesture_impulse_t *i, const gesture_frame
         }
         else
         {
-            ESP_LOGI(TAG, "%d taps ignored", i->tap_count);
+            //ESP_LOGI(TAG, "%d taps ignored", i->tap_count);
         }
         i->tap_count = 0;
     }

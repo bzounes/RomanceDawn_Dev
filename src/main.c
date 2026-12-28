@@ -23,9 +23,9 @@
 #include "grav_map.h"
 #include "esp_random.h"
 
-#define SCHED_INTV 10 // wake every 5ms for 200 hz
-#define LED_REF 2 // release every 10 ms for 100 hz
-#define MPU_REF 2 // release every 20 ms for 50 hz
+#define SCHED_INTV 5 // wake every 1ms for 1000 hz
+#define LED_REF 4 // release every 20 ms for 50 hz
+#define MPU_REF 1 // release every 5 ms for 200 hz
 #define PKT_SIZE 4
 #define SENSOR_MAX_ERRORS 5 // failed reads in a row before the sensor is restarted
 #define SENSOR_RETRY_MS 500 // wait between restart attempts
@@ -125,23 +125,38 @@ void LedTask(void *pvParameters)
     Flash flash = {esp_timer_get_time(), 500000, false, &clr_flash};
     int16_t cycle_counter = 0;
     //timing variables
-    int64_t base_start;
+    /*int64_t base_start;
     int64_t base_time;
     int64_t effect_start;
     int64_t effect_time;
     int64_t render_start;
     int64_t render_time;
     int64_t total_time;
-    int64_t end_time;
+    int64_t end_time;*/
+    // for draining the queue
+    bool angleReady = false;
 
     while (true)
      {
         xSemaphoreTake(led_sem, portMAX_DELAY);
         //base layer - determine base attributes of the pattern that is running
-        base_start = esp_timer_get_time();
-        if (xQueueReceive(angleQueue, &eng_data, 0) == pdPASS && LED_ENABLE)
+        //base_start = esp_timer_get_time();
+        // drain what is in the queue
+        while (xQueueReceive(angleQueue, &eng_data, 0) == pdTRUE )
         {
-            data = *eng_data.tpos;
+            if (eng_data.tpos->active )
+            {
+                data.active = true;
+            }
+            data.pos = eng_data.tpos->pos;
+            AddGestRot(&data.rot, eng_data.tpos->rot); // rotation is the sum of the samples
+        }
+        if (data.active)
+        {
+            angleReady = true;
+        }
+        if (angleReady && LED_ENABLE)
+        {
             if (!led_state.locked && data.active && GEST_ENABLE)
             {
                 switch (led_state.twist_mode)
@@ -231,17 +246,17 @@ void LedTask(void *pvParameters)
                 };
             }
         }
-        effect_start = esp_timer_get_time();
+        //effect_start = esp_timer_get_time();
 
         // effect layer -- effects layered onto the base pattern
-        if (xQueueReceive(eventQueue, &gest, 0) == pdPASS && GEST_ENABLE)
+        while (xQueueReceive(eventQueue, &gest, 0) == pdTRUE && GEST_ENABLE)
         {
             if (gest == GESTURE_SINGLE_TAP)
             {
                 
                 flash.t0 = esp_timer_get_time();
                 flash.active = true;
-                ESP_LOGI("EFFECT LAYER", "STARTING FLASH");
+                //ESP_LOGI("EFFECT LAYER", "STARTING FLASH");
                 if (led_state.locked)
                 {
                     led_state.locked = false;
@@ -355,7 +370,7 @@ void LedTask(void *pvParameters)
             if (t >= 1)
             {
                 flash.active = false;
-                ESP_LOGI("COMPOSITE LAYER", "FLASH COMPLETE");
+                //ESP_LOGI("COMPOSITE LAYER", "FLASH COMPLETE");
             }
             else
             {
@@ -364,7 +379,7 @@ void LedTask(void *pvParameters)
         }
 
         // render layer - actually updates the leds
-        render_start = esp_timer_get_time();
+        //render_start = esp_timer_get_time();
         if (led_state.pat->pat_type == PATTERN_DYNAMIC) 
         {
             if (led_state.pat->name == PNAME_ROTATE)
@@ -590,16 +605,20 @@ void LedTask(void *pvParameters)
             led_state.pat->pdx = 0;
         }
         led_strip_refresh(strip);
+        // reset queue flags
+        data = (gesture_pos_tracker_t){.active = false, .direction = false, .pos = 0.0, .update_thresh = 0.0, .rot = (gesture_rotation_t){0}};
+        angleReady = false;
+        //struct timeval tv_now;
+        //gettimeofday(&tv_now,NULL); 
+        //ESP_LOGI("LED Task","Completed LED task at: %lld", TimeUs(&tv_now));
         // calculate timing
-        end_time = esp_timer_get_time();
-        total_time = end_time - base_start;
-        base_time = effect_start - base_start;
-        effect_time = render_start - effect_start;
-        render_time = end_time - render_start;
-        ESP_LOGI("LED_TASK", "Total Time: %lld Base Time: %lld Effect Time: %lld Render Time: %lld", total_time, base_time, effect_time, render_time);
+        //end_time = esp_timer_get_time();
+        //total_time = end_time - base_start;
+        //base_time = effect_start - base_start;
+        //effect_time = render_start - effect_start;
+        //render_time = end_time - render_start;
+        //ESP_LOGI("LED_TASK", "Total Time: %lld Base Time: %lld Effect Time: %lld Render Time: %lld", total_time, base_time, effect_time, render_time);
     }
-
-     
 }
 
 int imu_notify(const void *data, uint16_t len)
@@ -678,10 +697,10 @@ void MpuTask(void *pvParameters)
     uint8_t errors = 0;
     // timing variables
     int64_t read_start;
-    int64_t read_time;
-    int64_t gesture_start;
-    int64_t gesture_time;
-    int64_t total_time;
+    //int64_t read_time;
+    //int64_t gesture_start;
+    //int64_t gesture_time;
+    //int64_t total_time;
     // initialize gesture engine
     gesture_engine_t eng = {NULL, GESTURE_NONE, NULL, NULL, NULL};
     char buff[20];
@@ -700,7 +719,7 @@ void MpuTask(void *pvParameters)
         // Read from device 1
         read_start = esp_timer_get_time();
         ret = ReadSensor(mpu6050, &acce, &racce, &gyro, &rgyro);
-        read_time = esp_timer_get_time() - read_start;
+        //read_time = esp_timer_get_time() - read_start;
         if (ret != ESP_OK)
         {
             // skip this sample, and restart the sensor if it keeps failing
@@ -717,7 +736,7 @@ void MpuTask(void *pvParameters)
         }
         errors = 0;
         // proccess data
-        gesture_start = esp_timer_get_time();
+        //gesture_start = esp_timer_get_time();
         update_engine(&eng, &acce, &gyro, esp_timer_get_time());
         // Send copy of current position struct
         if (xQueueSend(angleQueue, &eng, pdMS_TO_TICKS(10)) != pdPASS)
@@ -733,7 +752,7 @@ void MpuTask(void *pvParameters)
             DecodeGesture(eng.gest, buff, 20);
             ESP_LOGI(TAG, "Position: %6.9f, Gesture: %s", eng.tpos->pos, buff);
         }
-        gesture_time = esp_timer_get_time() - gesture_start;
+        //gesture_time = esp_timer_get_time() - gesture_start;
         if (IMU_STREAM) // for debug. Transmitt BLE packet to a client
         {
             //asemble payload
@@ -752,8 +771,11 @@ void MpuTask(void *pvParameters)
             }
             
         }
-        total_time = esp_timer_get_time() - read_start;
-        //ESP_LOGI("MPU_Task","Read Time: %lld Gesture Time: %lld Total Time: %lld", read_time, gesture_time, total_time); 
+        //total_time = esp_timer_get_time() - read_start;
+        //ESP_LOGI("MPU_Task","Read Time: %lld Gesture Time: %lld Total Time: %lld", read_time, gesture_time, total_time);
+        //struct timeval tv_now;
+        //gettimeofday(&tv_now,NULL); 
+        //ESP_LOGI("IMU Task","Completed MPU task at: %lld", TimeUs(&tv_now));
     }
 }
 
@@ -772,14 +794,14 @@ void SchedTask(void *pvParameters)
         if (count % (MPU_REF) == 0)
         {
             //release mpu task
-            gettimeofday(&tv_now, NULL);
+            //gettimeofday(&tv_now, NULL);
             //ESP_LOGI("Scheduler","Sched Count: %d Releasing MPU Task at: %lld", count, TimeUs(&tv_now));
             xSemaphoreGive(mpu_sem);
         }
         if (count % (LED_REF) == 0)
         {
             //release LED task
-            gettimeofday(&tv_now, NULL);
+            //gettimeofday(&tv_now, NULL);
             //ESP_LOGI("Scheduler","Sched Count: %d Releasing LED Task at: %lld", count, TimeUs(&tv_now));
             xSemaphoreGive(led_sem);
         }
@@ -789,7 +811,6 @@ void SchedTask(void *pvParameters)
             // reset counter to continue running
             count = 15;
         }
-        //vTaskDelay(pdMS_TO_TICKS(SCHED_INTV));
     }
 
 }
