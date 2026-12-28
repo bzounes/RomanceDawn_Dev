@@ -106,6 +106,7 @@ typedef struct
     uint8_t clr; //color index index
     uint8_t pal_idx; //palette index
     float brightness; //scaling parameter
+    float pal_pos;
     uint64_t tempo; //pattern update parameter
     uint64_t step_start; //start time of the pattern step
     pattern_t *pat;
@@ -138,4 +139,7 @@ bool roll_random_float(float x);
 
 // setting multiple leds in a batch
 void set_segement(led_strip_handle_t strip, uint8_t idx, RGB clr);
+
+// for updating position
+void UpdatePos(float *pos, float ang);
 #endif

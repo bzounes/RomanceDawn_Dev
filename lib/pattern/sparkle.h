@@ -25,5 +25,7 @@ typedef struct
 void SparkleInit(sparkle_param_t *params);
 void SparkleAdjustTempo(sparkle_param_t *params, float rot);
 RGB SparkelRender(sparkle_param_t *params, uint8_t idx);
+RGB SparkleRenderPal(sparkle_param_t *params, uint8_t idx);
 void SparkleUpdateColor(sparkle_param_t *params, float rot);
+void SparkleUpdatePalette(palette_t pal, sparkle_param_t *params);
 #endif

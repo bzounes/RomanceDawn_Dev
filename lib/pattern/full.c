@@ -5,6 +5,7 @@
 //
 
 #include "full.h"
+#include "esp_log.h"
 void FullInit(full_param_t *params)
 {
     params->pal = GetPalette(0);
@@ -25,9 +26,10 @@ void FullUpdateColor(full_param_t *params, float rot)
         new_pos += 360.0;
     }
     params->pdx = (int)(new_pos/params->divsize);
-    params->phase = (new_pos / params->divsize) - params->pdx;
+    params->phase = (new_pos / params->divsize) - (float)params->pdx;
     params->pos = new_pos;
     params->cc = (params->pal.pal[params->pdx]);
+    ESP_LOGI("FULL","PDX: %d, Phase: %.2f, Pos: %.2f", params->pdx, params->phase, params->pos);
 }
 
 RGB FullRenderColor(full_param_t *params)
@@ -43,3 +45,10 @@ RGB FullRenderColor(full_param_t *params)
     }
     return lerp(&(params->cc), target, params->phase);   
 }
+
+void FullUpdatePalette(palette_t pal, full_param_t *params)
+{
+    params->pal = pal;
+    params->divsize = 360.0/params->pal.size;
+}
+

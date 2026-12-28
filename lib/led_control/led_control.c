@@ -108,3 +108,17 @@ void set_segement(led_strip_handle_t strip, uint8_t idx, RGB clr)
         led_strip_set_pixel(strip, ldx, clr.r, clr.g, clr.b);
     }
 }
+
+void UpdatePos(float *pos, float ang)
+{
+    float new_pos = *pos + ang;
+    while (new_pos >= 360.0)
+    {
+        new_pos -= 360.0;
+    }
+    while(new_pos < 0.0)
+    {
+        new_pos += 360.0;
+    }
+    *pos = new_pos;
+}

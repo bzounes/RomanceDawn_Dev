@@ -22,5 +22,5 @@ typedef struct
 void FullInit(full_param_t *params);
 void FullUpdateColor(full_param_t *params, float rot);
 RGB FullRenderColor(full_param_t *params);
-
+void FullUpdatePalette(palette_t pal, full_param_t *params);
 #endif

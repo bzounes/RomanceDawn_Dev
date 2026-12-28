@@ -8,7 +8,60 @@
 #include "pattern.h"
 #include "esp_log.h"
 
-
+pattern_t **BuildAllPatterns(void)
+{
+    // construct array
+    pattern_t **arr = malloc(PATTERN_COUNT*sizeof(pattern_t *));
+    if (arr == NULL)
+    {
+        return NULL;
+    }
+    // construct individual patterns checking if successful
+    pattern_t *full = BuildFullPattern();
+    if (full == NULL)
+    {
+        return NULL;
+    }
+    pattern_t *fire = BuildFire();
+    if (fire == NULL)
+    {
+        return NULL;
+    }
+    pattern_t *rotate = BuildRotate();
+    if (rotate == NULL)
+    {
+        return NULL;
+    }
+    pattern_t *snow = BuildSnowGlobe();
+    if (snow == NULL)
+    {
+        return NULL;
+    }
+    pattern_t *sparkle = BuildSparkle();
+    if (sparkle == NULL)
+    {
+        return NULL;
+    }
+    pattern_t *solar = BuildSolarCycle();
+    if (solar == NULL)
+    {
+        return NULL;
+    }
+    pattern_t *log_pose = BuildLogPose();
+    if (log_pose == NULL)
+    {
+        return NULL;
+    }
+    // assemble array
+    arr[0] = full;
+    arr[1] = fire;
+    arr[2] = rotate;
+    arr[3] = snow;
+    arr[4] = sparkle;
+    arr[5] = solar;
+    arr[6] = log_pose;
+    return arr;
+}
 
 pattern_t *BuildFullPattern(void)
 {

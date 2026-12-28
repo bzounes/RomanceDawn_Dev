@@ -27,7 +27,6 @@
 #define LED_REF 2 // release every 10 ms for 100 hz
 #define MPU_REF 2 // release every 20 ms for 50 hz
 #define PKT_SIZE 4
-#define PATTERN_COUNT 7
 
 #define IMU_STREAM 0
 #define LED_ENABLE 1
@@ -88,46 +87,29 @@ void LedTask(void *pvParameters)
         {
             ESP_LOGI("led", "LED init on core %d", xPortGetCoreID());
         }
-    // build patterns
-    pattern_t *full = BuildFullPattern();
-    pattern_t *fire = BuildFire();
-    pattern_t *rotate = BuildRotate();
-    pattern_t *snow = BuildSnowGlobe();
-    pattern_t *sparkle = BuildSparkle();
-    pattern_t *solar = BuildSolarCycle();
-    pattern_t *log_pose = BuildLogPose();
-    if (fire == NULL || full == NULL || rotate == NULL || snow == NULL || sparkle == NULL || solar == NULL || log_pose == NULL)
+    pattern_t **patt_arr = BuildAllPatterns();
+    if (patt_arr == NULL)
     {
-        while(true)
+        while (true)
         {
-            ESP_LOGI(TAG,"Failed to build all patterns");
-            vTaskDelay(pdTICKS_TO_MS(1000));
+            ESP_LOGI(TAG,"FAILED TO BUILD ALL PATTERNS");
+            vTaskDelay(pdMS_TO_TICKS(1000));
         }
     }
-    pattern_t *patt_arr[PATTERN_COUNT] = {solar, log_pose, sparkle, snow, rotate, full, fire};
     uint8_t pat_idx = 0;
     // initalize state tracking
-    led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.15, 5000000, 
+    led_state_t led_state = {TWIST_COLOR, false, GetPalette(0), NULL, 0, 0, 0.15, 0.0, 5000000, 
                                 esp_timer_get_time(), patt_arr[pat_idx]};
-    /*Palette Selection*/
-    //const RGB (*pal)[PAL_SIZE(PARTY)] = &PARTY;
-    /*----------------*/
-    float divSize = 360.0/(led_state.palette.size);
     gesture_engine_t eng_data ={0};
     gesture_pos_tracker_t data = {0};
     gesture_event_t gest;
     size_t pal_count = PaletteCount();
-    float phase = 0;
-    const RGB *startClr;
-    const RGB *targClr;
-    RGB clrTarget = {255, 0, 0};
     Flash flash = {esp_timer_get_time(), 500000, false, &clr_flash};
     int16_t cycle_counter = 0;
     //int64_t start_us, end_us;
     while (true)
      {
         xSemaphoreTake(led_sem, portMAX_DELAY);
-        //start_us = esp_timer_get_time();
         //base layer
         if (xQueueReceive(angleQueue, &eng_data, 0) == pdPASS && LED_ENABLE)
         {
@@ -200,18 +182,22 @@ void LedTask(void *pvParameters)
                     }
                     break;
                 case TWIST_PALLETE: // TODO decide to remove or limit palette based on pattern
+                    UpdatePos(&led_state.pal_pos, data.rot.angle);
+                    led_state.pal_idx = (uint8_t)((led_state.pal_pos*pal_count)/360.0);
+                    led_state.palette = GetPalette(led_state.pal_idx);
                     switch(led_state.pat->name)
                     {
-                    case PNAME_SPARKLE:
-                    case PNAME_ROTATE:
                     case PNAME_FULL:
-                        led_state.pal_idx = (int)(data.pos/(360.0/(float)pal_count));
-                        led_state.palette = GetPalette(led_state.pal_idx);
-                        divSize = 360.0/(led_state.palette.size);
-                        //ESP_LOGI(TAG,"Selected Palette Index: %d, Palette Size: %d, Div Size: %.2f", led_state.pal_idx, led_state.palette.size, divSize);
+                        FullUpdatePalette(led_state.palette, (full_param_t *)led_state.pat->params);
+                        break;
+                    case PNAME_SPARKLE:
+                        SparkleUpdatePalette(led_state.palette, (sparkle_param_t *)led_state.pat->params);
+                        break;
+                    case PNAME_ROTATE:
+                        RotateUpdatePalette(led_state.palette, (rotate_param_t *)led_state.pat->params);
                         break;
                     default:
-                        break;
+                        break;                        
                     }
                     break;               
                 default:
@@ -271,7 +257,18 @@ void LedTask(void *pvParameters)
                     flash.clr = &brt_flash;
                     break;
                 case TWIST_TEMPO:
-                    led_state.twist_mode = TWIST_PALLETE;
+                    switch (led_state.pat->name)
+                    {
+                    case PNAME_FULL:
+                    case PNAME_ROTATE:
+                    case PNAME_SPARKLE:
+                        led_state.twist_mode = TWIST_PALLETE;
+                        break;
+                    default:
+                        led_state.twist_mode = TWIST_BRIGHTNESS;
+                        break;
+                    }
+                    
                     flash.t0 = esp_timer_get_time();
                     flash.active = true;
                     flash.clr = &tmp_flash;
@@ -281,6 +278,21 @@ void LedTask(void *pvParameters)
                     flash.t0 = esp_timer_get_time();
                     flash.active = true;
                     flash.clr = &pal_flash;
+                    //update the active pattern with the new palette
+                    switch(led_state.pat->name)
+                    {
+                    case PNAME_FULL:
+                        FullUpdatePalette(led_state.palette, (full_param_t *)led_state.pat->params);
+                        break;
+                    case PNAME_SPARKLE:
+                        SparkleUpdatePalette(led_state.palette, (sparkle_param_t *)led_state.pat->params);
+                        break;
+                    case PNAME_ROTATE:
+                        RotateUpdatePalette(led_state.palette, (rotate_param_t *)led_state.pat->params);
+                        break;
+                    default:
+                        break;                        
+                    }
                     break;
                 default:
                     ESP_LOGI("LED","Working on it");
@@ -299,6 +311,24 @@ void LedTask(void *pvParameters)
                         pat_idx = 0;
                     }
                     led_state.pat = patt_arr[pat_idx];
+                    switch(led_state.pat->name)
+                    {
+                    case PNAME_FULL:
+                        FullUpdatePalette(led_state.palette, (full_param_t *)led_state.pat->params);
+                        led_state.twist_mode = TWIST_COLOR;
+                        break;
+                    case PNAME_SPARKLE:
+                        SparkleUpdatePalette(led_state.palette, (sparkle_param_t *)led_state.pat->params);
+                        led_state.twist_mode = TWIST_COLOR;
+                        break;
+                    case PNAME_ROTATE:
+                        RotateUpdatePalette(led_state.palette, (rotate_param_t *)led_state.pat->params);
+                        led_state.twist_mode = TWIST_BRIGHTNESS;
+                        break;
+                    default:
+                        led_state.twist_mode = TWIST_BRIGHTNESS;
+                        break;
+                    }
                 }
             }
         }
@@ -317,199 +347,207 @@ void LedTask(void *pvParameters)
                 k = expf(-5*t);
             }
         }
-        // TODO - Clean this up. Basically either display palette one after the other or all pixels are the same color. Would be cool to find a way to switch between. Currently only palette selection mode displays like this regardless of pattern
-        if (led_state.twist_mode == TWIST_PALLETE)
-        {         
-            uint8_t cdx = 0;
-            RGB tmp;
-            for(uint8_t idx = 0; idx < MAX_LED; idx++)
-            {
 
-                tmp = led_state.palette.pal[cdx++];
-                if (cdx == led_state.palette.size)
-                {
-                    cdx = 0;
-                }
-                if (flash.active)
-                {
-                    tmp = RGBlend(tmp, *flash.clr, k*255);
-                }
-                tmp = ScaleBrightness(&tmp, led_state.brightness);
-                led_strip_set_pixel(strip, idx, tmp.r, tmp.g, tmp.b);
-            } 
-        }
-        else
+        if (led_state.pat->pat_type == PATTERN_DYNAMIC) 
         {
-            if (led_state.pat->pat_type == PATTERN_DYNAMIC) 
+            if (led_state.pat->name == PNAME_ROTATE)
             {
-                if (led_state.pat->name == PNAME_ROTATE)
+                rotate_param_t *params = (rotate_param_t *)led_state.pat->params;
+                for (uint8_t idx = 0; idx < 8; idx++)
                 {
-                    rotate_param_t *params = (rotate_param_t *)led_state.pat->params;
-                    for (uint8_t idx = 0; idx < 8; idx++)
+                    RGB oclr = RotateUpdate(params->phase, idx, params->pal.size, params->pal.pal, cycle_counter, params->period);
+                    //if flash active
+                    if (flash.active)
                     {
-                        RGB oclr = RotateUpdate(params->phase, idx, led_state.palette.size, led_state.palette.pal, cycle_counter, params->period);
-                        //if flash active
-                        if (flash.active)
-                        {
-                            oclr = RGBlend(oclr, *flash.clr, k*255);
-                        }
-                        oclr = ScaleBrightness(&oclr, led_state.brightness);
-                        set_segement(strip, idx, oclr);
+                        oclr = RGBlend(oclr, *flash.clr, k*255);
                     }
-                    cycle_counter++;
-                    if (cycle_counter >= params->period)
+                    oclr = ScaleBrightness(&oclr, led_state.brightness);
+                    set_segement(strip, idx, oclr);
+                }
+                cycle_counter++;
+                if (cycle_counter >= params->period)
+                {
+                    cycle_counter = 0;
+                    params->phase++;
+                    if(params->phase == 8)
                     {
-                        cycle_counter = 0;
-                        params->phase++;
-                        if(params->phase == 8)
-                        {
-                            params->phase -= led_state.palette.size;
-                        }
+                        params->phase -= led_state.palette.size;
                     }
                 }
             }
-            else if (led_state.pat->pat_type == PATTERN_GRAVITY)
+        }
+        else if (led_state.pat->pat_type == PATTERN_GRAVITY)
+        {
+            gesture_frame_t *frame = eng_data.current_frame;
+            if(eng_data.current_frame != NULL)
             {
-                gesture_frame_t *frame = eng_data.current_frame;
-                if(eng_data.current_frame != NULL)
+                if(fabsf(frame->amag) <= 1.1)
                 {
-                    if(fabsf(frame->amag) <= 1.1)
+                    if (led_state.pat->name == PNAME_FIRE)
                     {
-                        if (led_state.pat->name == PNAME_FIRE)
+                        ResetLED(strip);
+                        fire_param_t *params = (fire_param_t *)led_state.pat->params;
+                        float upper_thresh = params->upper + params->mag*sin((2*3.14)*(cycle_counter)/params->period);
+                        float mid_thresh = params->mid + params->mag*sin((2*3.14)*(cycle_counter)/params->period);
+                        // batch calculate distance from apex
+                        float dist;
+                        for (uint8_t ldx = 0; ldx < MAX_LED; ldx++)
                         {
-                            ResetLED(strip);
-                            fire_param_t *params = (fire_param_t *)led_state.pat->params;
-                            float upper_thresh = params->upper + params->mag*sin((2*3.14)*(cycle_counter)/params->period);
-                            float mid_thresh = params->mid + params->mag*sin((2*3.14)*(cycle_counter)/params->period);
-                            // batch calculate distance from apex
-                            float dist;
-                            for (uint8_t ldx = 0; ldx < MAX_LED; ldx++)
-                            {
-                                dist = calc_grav_distance(frame->acce[0], frame->acce[1], frame->acce[2], ldx);
-                                RGB fclr = FireRender(params, upper_thresh, mid_thresh, dist);
-                                //if flash active
-                                if (flash.active)
-                                {
-                                    fclr = RGBlend(fclr, *flash.clr, k*255);
-                                }
-                                fclr = ScaleBrightness(&fclr, led_state.brightness);
-                                led_strip_set_pixel(strip, ldx, fclr.r, fclr.g, fclr.b);
-                                cycle_counter++;
-                                if (cycle_counter == params->period)
-                                {
-                                    cycle_counter = 0;
-                                }
-                            }
-                        }                        
-                    }
-                }
-            }
-            else if (led_state.pat->pat_type == PATTERN_PROCEDUAL)
-            {
-                if (led_state.pat->name == PNAME_SNOW_GLOBE)
-                {
-                    gesture_frame_t *frame = eng_data.current_frame;
-                    snow_param_t *params = (snow_param_t *)led_state.pat->params;
-                    if(eng_data.current_frame != NULL)
-                    {
-                        // calculate movement energy
-                        float chance = SnowCalcChance(params, frame);
-                        // render the scene
-                        for (uint8_t idx = 0; idx < MAX_LED; idx++)
-                        {
-                            RGB c = SnowRender(params, chance, idx);
+                            dist = calc_grav_distance(frame->acce[0], frame->acce[1], frame->acce[2], ldx);
+                            RGB fclr = FireRender(params, upper_thresh, mid_thresh, dist);
                             //if flash active
                             if (flash.active)
                             {
-                                c = RGBlend(c, *flash.clr, k*255);
+                                fclr = RGBlend(fclr, *flash.clr, k*255);
                             }
-                            c = ScaleBrightness(&c, led_state.brightness);
-                            led_strip_set_pixel(strip, idx, c.r, c.g, c.b);
+                            fclr = ScaleBrightness(&fclr, led_state.brightness);
+                            led_strip_set_pixel(strip, ldx, fclr.r, fclr.g, fclr.b);
+                            cycle_counter++;
+                            if (cycle_counter == params->period)
+                            {
+                                cycle_counter = 0;
+                            }
                         }
-                    }
+                    }                        
                 }
-                else if (led_state.pat->name == PNAME_SPARKLE)
+            }
+        }
+        else if (led_state.pat->pat_type == PATTERN_PROCEDUAL)
+        {
+            if (led_state.pat->name == PNAME_SNOW_GLOBE)
+            {
+                gesture_frame_t *frame = eng_data.current_frame;
+                snow_param_t *params = (snow_param_t *)led_state.pat->params;
+                if(eng_data.current_frame != NULL)
                 {
-                    sparkle_param_t *params = (sparkle_param_t *)led_state.pat->params;
-                    //ESP_LOGI("Sparkle", "Iterating through leds");
+                    // calculate movement energy
+                    float chance = SnowCalcChance(params, frame);
+                    // render the scene
                     for (uint8_t idx = 0; idx < MAX_LED; idx++)
                     {
-                        RGB c = SparkelRender(params, idx);
+                        RGB c = SnowRender(params, chance, idx);
+                        //if flash active
                         if (flash.active)
                         {
                             c = RGBlend(c, *flash.clr, k*255);
                         }
                         c = ScaleBrightness(&c, led_state.brightness);
-                        led_strip_set_pixel(strip, idx, c.r, c.g, c.b);                        
-                    }
-                }
-                else if (led_state.pat->name == PNAME_LOG_POSE)
-                {
-                    log_pose_param_t *params = (log_pose_param_t *)led_state.pat->params;
-                    gesture_frame_t *frame = eng_data.current_frame;
-                    if (frame != NULL)
-                    {
-                        LogPoseUpdate((log_pose_param_t *)led_state.pat->params, frame->acce, frame->gyro, frame->jerk, frame->ts);
-                    }
-                    if (led_state.pat->name == PNAME_LOG_POSE && params->ready)
-                    {
-                        RGB frame_clr[MAX_LED];
-                        ESP_LOGI("LogPose", "Rendering frame");
-                        LogPoseRender(params, frame_clr);
-                        for (uint8_t idx = 0; idx < MAX_LED; idx++)
-                        {
-                            RGB c = frame_clr[idx];
-                            if (flash.active)
-                            {
-                                c = RGBlend(c, *flash.clr, k*255);
-                            }
-                            c = ScaleBrightness(&c, led_state.brightness);
-                            led_strip_set_pixel(strip, idx, c.r, c.g, c.b);
-                        }
+                        led_strip_set_pixel(strip, idx, c.r, c.g, c.b);
                     }
                 }
             }
-            else if (led_state.pat->pat_type == PATTERN_TIME)
+            else if (led_state.pat->name == PNAME_SPARKLE)
             {
-                if(led_state.pat->name == PNAME_SOLAR)
-                {
-                    gesture_frame_t *frame = eng_data.current_frame;
-                    solar_param_t *params = (solar_param_t *)led_state.pat->params;
-                    
-                    if (frame != NULL) // use gravity to determine apex
+                sparkle_param_t *params = (sparkle_param_t *)led_state.pat->params;
+                //ESP_LOGI("Sparkle", "Iterating through leds");
+                for (uint8_t idx = 0; idx < MAX_LED; idx++)
+                { 
+                    RGB c;
+                    if (led_state.twist_mode == TWIST_PALLETE)
                     {
-                        // calculate apex led based on gravity
-                        if (!led_state.locked && frame->amag < 1.1)
-                        {
-                            SolarCalcApex(params, frame);
-                        }
-                        float angle_deg = SolarCalcAngle(params);
-                        RGB c = SolarBackgroundColor(params, angle_deg);
-                        // set led colors and render the scene
-                        for (uint8_t idx = 0; idx < MAX_LED; idx++)
-                        {
-                            RGB cs = SolarRenderScene(params, angle_deg, c, idx);
-                            if (flash.active)
-                            {
-                                cs = RGBlend(cs, *flash.clr, k*255);
-                            }
-                            cs = ScaleBrightness(&cs, led_state.brightness);
-                            led_strip_set_pixel(strip, idx, cs.r, cs.g, cs.b);    
-                        }
-                        params->phase++;
-                        if(params->phase > params->period)
-                        {
-                            params->phase = 0;
-                        }  
-                    }                    
+                        c = SparkleRenderPal(params, idx);
+                    }
+                    else
+                    {
+                        c = SparkelRender(params, idx);
+                    }
+                    if (flash.active)
+                    {
+                        c = RGBlend(c, *flash.clr, k*255);
+                    }
+                    c = ScaleBrightness(&c, led_state.brightness);
+                    led_strip_set_pixel(strip, idx, c.r, c.g, c.b);                        
                 }
             }
-            else // PATTERN_STATIC
+            else if (led_state.pat->name == PNAME_LOG_POSE)
             {
-                if (led_state.pat->name == PNAME_FULL)
+                log_pose_param_t *params = (log_pose_param_t *)led_state.pat->params;
+                gesture_frame_t *frame = eng_data.current_frame;
+                if (frame != NULL)
+                {
+                    LogPoseUpdate((log_pose_param_t *)led_state.pat->params, frame->acce, frame->gyro, frame->jerk, frame->ts);
+                }
+                if (led_state.pat->name == PNAME_LOG_POSE && params->ready)
+                {
+                    RGB frame_clr[MAX_LED];
+                    ESP_LOGI("LogPose", "Rendering frame");
+                    LogPoseRender(params, frame_clr);
+                    for (uint8_t idx = 0; idx < MAX_LED; idx++)
+                    {
+                        RGB c = frame_clr[idx];
+                        if (flash.active)
+                        {
+                            c = RGBlend(c, *flash.clr, k*255);
+                        }
+                        c = ScaleBrightness(&c, led_state.brightness);
+                        led_strip_set_pixel(strip, idx, c.r, c.g, c.b);
+                    }
+                }
+            }
+        }
+        else if (led_state.pat->pat_type == PATTERN_TIME)
+        {
+            if(led_state.pat->name == PNAME_SOLAR)
+            {
+                gesture_frame_t *frame = eng_data.current_frame;
+                solar_param_t *params = (solar_param_t *)led_state.pat->params;
+                
+                if (frame != NULL) // use gravity to determine apex
+                {
+                    // calculate apex led based on gravity
+                    if (!led_state.locked && frame->amag < 1.1)
+                    {
+                        SolarCalcApex(params, frame);
+                    }
+                    float angle_deg = SolarCalcAngle(params);
+                    RGB c = SolarBackgroundColor(params, angle_deg);
+                    // set led colors and render the scene
+                    for (uint8_t idx = 0; idx < MAX_LED; idx++)
+                    {
+                        RGB cs = SolarRenderScene(params, angle_deg, c, idx);
+                        if (flash.active)
+                        {
+                            cs = RGBlend(cs, *flash.clr, k*255);
+                        }
+                        cs = ScaleBrightness(&cs, led_state.brightness);
+                        led_strip_set_pixel(strip, idx, cs.r, cs.g, cs.b);    
+                    }
+                    params->phase++;
+                    if(params->phase > params->period)
+                    {
+                        params->phase = 0;
+                    }  
+                }                    
+            }
+        }
+        else // PATTERN_STATIC
+        {
+            if (led_state.pat->name == PNAME_FULL)
+            {
+                full_param_t *params = (full_param_t *)led_state.pat->params;
+                if (led_state.twist_mode == TWIST_PALLETE)
+                {         
+                    uint8_t cdx = 0;
+                    RGB tmp;
+                    for(uint8_t idx = 0; idx < MAX_LED; idx++)
+                    {
+
+                        tmp = params->pal.pal[cdx++];
+                        if (cdx == params->pal.size)
+                        {
+                            cdx = 0;
+                        }
+                        if (flash.active)
+                        {
+                            tmp = RGBlend(tmp, *flash.clr, k*255);
+                        }
+                        tmp = ScaleBrightness(&tmp, led_state.brightness);
+                        led_strip_set_pixel(strip, idx, tmp.r, tmp.g, tmp.b);
+                    } 
+                }
+                else
                 {
                     //blend
-                    full_param_t *params = (full_param_t *)led_state.pat->params;
                     RGB clrOutput = FullRenderColor(params);
                     if (flash.active)
                     {
@@ -523,16 +561,16 @@ void LedTask(void *pvParameters)
                     }
                 }
             }
-            uint64_t ct = esp_timer_get_time();
-            if (esp_timer_get_time() - led_state.step_start >= led_state.tempo)
-            {
-                led_state.pat->pdx++;
-                led_state.step_start = ct;
-            }
-            if(led_state.pat->pdx >= led_state.pat->pmax)
-            {
-                led_state.pat->pdx = 0;
-            }
+        }
+        uint64_t ct = esp_timer_get_time();
+        if (esp_timer_get_time() - led_state.step_start >= led_state.tempo)
+        {
+            led_state.pat->pdx++;
+            led_state.step_start = ct;
+        }
+        if(led_state.pat->pdx >= led_state.pat->pmax)
+        {
+            led_state.pat->pdx = 0;
         }
         led_strip_refresh(strip);
         //end_us = esp_timer_get_time() - start_us;

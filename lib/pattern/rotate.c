@@ -21,6 +21,7 @@ void RotateInit(rotate_param_t *params)
 {
     params->period = 20;
     params->phase = 0;
+    params->pal = GetPalette(0);
 }
 
 void RotateAdjustTempo(rotate_param_t *params, int16_t rot)
@@ -45,4 +46,9 @@ RGB RotateUpdate(uint8_t pdx, uint8_t idx, size_t psize, const RGB *pal, int16_t
     RGB nclr = pal[ndx];
     //ESP_LOGI("ROTATE","Pahse: %d tdx: %d ndx: %d idx: %d period: %d" , pdx, tdx, ndx, idx, params->period);
     return lerp(&bclr, &nclr, (1 - cos((cycle*3.14)/period))/2);
+}
+
+void RotateUpdatePalette(palette_t pal, rotate_param_t *params)
+{
+    params->pal = pal;
 }
