@@ -24,7 +24,7 @@ Either a recording from `client/data`, or steps separated by commas:
 | `still 2` | rest for 2 seconds |
 | `yaw 360 4` | twist 360 degrees in 4 seconds. The time is optional |
 | `pitch 90`, `roll -45` | tip the globe, same format as yaw |
-| `tap`, `doubletap` | same as on the globe: lock or unlock, next twist mode |
+| `tap`, `doubletap` | same as on the globe: lock or unlock, next twist mode (ignored while locked) |
 | `shake` | next pattern, unless locked |
 
 Taps and shakes go through the real gesture detector. The script prints what was detected and

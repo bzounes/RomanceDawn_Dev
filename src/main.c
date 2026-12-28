@@ -114,7 +114,8 @@ void LedTask(void *pvParameters)
         if (xQueueReceive(angleQueue, &eng_data, 0) == pdPASS && LED_ENABLE)
         {
             data = *eng_data.tpos;
-            if (!led_state.locked && GEST_ENABLE)
+            // active is false at rest, so gyro bias cannot drift the settings
+            if (!led_state.locked && data.active && GEST_ENABLE)
             {
                 switch (led_state.twist_mode)
                 {
@@ -134,23 +135,23 @@ void LedTask(void *pvParameters)
                     break;
                 case TWIST_BRIGHTNESS:
                     led_state.brightness += data.rot.angle/720.0f;
-                    if (led_state.brightness > 0.5)
+                    if (led_state.brightness > BRIGHTNESS_MAX)
                     {
-                        led_state.brightness = 0.5;
+                        led_state.brightness = BRIGHTNESS_MAX;
                     }
-                    else if (led_state.brightness < 0.0)
+                    else if (led_state.brightness < BRIGHTNESS_MIN)
                     {
-                        led_state.brightness = 0.0;
+                        led_state.brightness = BRIGHTNESS_MIN;
                     }
                     break;
                 case TWIST_TEMPO:
                     switch (led_state.pat->name)
                     {
                         case PNAME_FIRE:
-                            FireAdjutsTempo((fire_param_t *)led_state.pat->params, (int16_t)data.rot.angle);
+                            FireAdjutsTempo((fire_param_t *)led_state.pat->params, data.rot.angle);
                             break;
                         case PNAME_ROTATE:
-                            RotateAdjustTempo((rotate_param_t *)led_state.pat->params, (int16_t)data.rot.angle);
+                            RotateAdjustTempo((rotate_param_t *)led_state.pat->params, data.rot.angle);
                             break;
                         case PNAME_SPARKLE:
                             SparkleAdjustTempo((sparkle_param_t *)led_state.pat->params, data.rot.angle);
@@ -159,14 +160,11 @@ void LedTask(void *pvParameters)
                             SnowAdjustTempo((snow_param_t *)led_state.pat->params, data.rot.angle);
                             break;
                         case PNAME_SOLAR:
-                            SolarAdjustTempo((solar_param_t *)led_state.pat->params, (int16_t)data.rot.angle);
+                            SolarAdjustTempo((solar_param_t *)led_state.pat->params, data.rot.angle);
                             break;
                         case PNAME_LOG_POSE:
-                            // one full turn is 10 minutes. Ignore gyro bias at rest
-                            if (fabsf(data.rot.w) > 5.0f)
-                            {
-                                LogPoseAdjustVoyage((log_pose_param_t *)led_state.pat->params, data.rot.angle*(600.0f/360.0f));
-                            }
+                            // one full turn is 10 minutes
+                            LogPoseAdjustVoyage((log_pose_param_t *)led_state.pat->params, data.rot.angle*(600.0f/360.0f));
                             break;
                         default:
                             led_state.tempo += (uint64_t)data.rot.angle*1000;
@@ -227,7 +225,7 @@ void LedTask(void *pvParameters)
                 }
                 
             }           
-            else if (gest == GESTURE_DOUBLE_TAP)
+            else if (gest == GESTURE_DOUBLE_TAP && !led_state.locked)
             {
                 if (led_state.pat->pdx == 0)
                 {
@@ -274,7 +272,8 @@ void LedTask(void *pvParameters)
                     flash.clr = &tmp_flash;
                     break;                   
                 case TWIST_PALLETE:
-                    led_state.twist_mode = TWIST_COLOR;
+                    // rotate has no color mode
+                    led_state.twist_mode = (led_state.pat->name == PNAME_ROTATE) ? TWIST_BRIGHTNESS : TWIST_COLOR;
                     flash.t0 = esp_timer_get_time();
                     flash.active = true;
                     flash.clr = &pal_flash;
@@ -403,7 +402,7 @@ void LedTask(void *pvParameters)
                             fclr = ScaleBrightness(&fclr, led_state.brightness);
                             led_strip_set_pixel(strip, ldx, fclr.r, fclr.g, fclr.b);
                             cycle_counter++;
-                            if (cycle_counter == params->period)
+                            if (cycle_counter >= params->period)
                             {
                                 cycle_counter = 0;
                             }

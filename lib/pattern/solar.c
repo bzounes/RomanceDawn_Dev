@@ -5,16 +5,7 @@
 //
 
 #include "solar.h"
-
-static inline int16_t min_int(int16_t a, int16_t b)
-{
-    return (a < b) ? a : b;
-}
-
-static inline int16_t max_int(int16_t a, int16_t b)
-{
-    return (a < b) ? b : a;
-}
+#include <math.h>
 
 void SolarInit(solar_param_t *params)
 {
@@ -32,10 +23,9 @@ void SolarInit(solar_param_t *params)
     params->sdx = calc_closest((vec3){0, 0, 1});
     params->mdx = calc_closest((vec3){0, 0, -1});
 }
-void SolarAdjustTempo(solar_param_t *params, int16_t rot)
+void SolarAdjustTempo(solar_param_t *params, float rot)
 {
-    int16_t temp = params->period += rot*10;
-    params->period = min_int(max_int(temp, 8), 5000);
+    params->period = fminf(fmaxf(params->period + rot*10.0f, 8.0f), 5000.0f);
 }
 
 void SolarCalcApex(solar_param_t *params, gesture_frame_t *frame)
@@ -58,7 +48,7 @@ void SolarCalcApex(solar_param_t *params, gesture_frame_t *frame)
 
 float SolarCalcAngle(solar_param_t *params)
 {
-    float a = (2*3.14)*((float)params->phase/(float)params->period);
+    float a = (2*3.14)*((float)params->phase/params->period);
     vec3 axis = {-params->up.y, params->up.x, 0};
     //rodrigues
     vec3 pos = rotate_vec3(params->up, axis, a);

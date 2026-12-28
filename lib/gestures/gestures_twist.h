@@ -10,7 +10,7 @@
 //  Gesture tuning
 #define TWIST_GRAV_ALPHA 0.9
 #define TWIST_MIN_RUN 1
-#define DEFAULT_POS_THRESH 1.1
+#define DEFAULT_POS_THRESH 5.0f // deg/s. Slower readings are treated as gyro bias, measured up to 1.3 at rest
 
 gesture_rotation_t calc_twist(const gesture_frame_t *f);
 

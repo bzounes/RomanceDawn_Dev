@@ -13,6 +13,7 @@ void FullInit(full_param_t *params)
     params->cc = (params->pal.pal[0]);
     params->pos = 0.0;
     params->phase = 0.0;
+    params->pdx = 0;
 }
 void FullUpdateColor(full_param_t *params, float rot)
 {
@@ -24,6 +25,10 @@ void FullUpdateColor(full_param_t *params, float rot)
     while(new_pos < 0)
     {
         new_pos += 360.0;
+    }
+    if (new_pos >= 360.0) // a tiny negative position rounds up to 360
+    {
+        new_pos = 0.0;
     }
     params->pdx = (int)(new_pos/params->divsize);
     params->phase = (new_pos / params->divsize) - (float)params->pdx;
@@ -50,5 +55,6 @@ void FullUpdatePalette(palette_t pal, full_param_t *params)
 {
     params->pal = pal;
     params->divsize = 360.0/params->pal.size;
+    FullUpdateColor(params, 0.0f); // pick the current color from the new palette
 }
 

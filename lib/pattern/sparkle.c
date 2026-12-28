@@ -21,6 +21,7 @@ void SparkleInit(sparkle_param_t *params)
     params->cc = (params->pal.pal[0]);
     params->pos = 0.0;
     params->phase = 0.0;
+    params->pdx = 0;
     memcpy(&params->spark, &temp, MAX_LED*sizeof(float));   
 }
 
@@ -83,6 +84,10 @@ void SparkleUpdateColor(sparkle_param_t *params, float rot)
     {
         new_pos += 360.0;
     }
+    if (new_pos >= 360.0) // a tiny negative position rounds up to 360
+    {
+        new_pos = 0.0;
+    }
     params->pdx = (uint8_t)(new_pos/params->divsize);
     params->phase = (new_pos / params->divsize) - (float)params->pdx;
     params->pos = new_pos;
@@ -93,4 +98,5 @@ void SparkleUpdatePalette(palette_t pal, sparkle_param_t *params)
 {
     params->pal = pal;
     params->divsize = 360.0/params->pal.size;
+    SparkleUpdateColor(params, 0.0f); // pick the current color from the new palette
 }

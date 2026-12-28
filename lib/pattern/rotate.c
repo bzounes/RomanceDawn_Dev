@@ -7,16 +7,6 @@
 #include "led_control.h"
 #include "math.h"
 
-static inline int16_t min_int(int16_t a, int16_t b)
-{
-    return (a < b) ? a : b;
-}
-
-static inline int16_t max_int(int16_t a, int16_t b)
-{
-    return (a < b) ? b : a;
-}
-
 void RotateInit(rotate_param_t *params)
 {
     params->period = 20;
@@ -24,13 +14,12 @@ void RotateInit(rotate_param_t *params)
     params->pal = GetPalette(0);
 }
 
-void RotateAdjustTempo(rotate_param_t *params, int16_t rot)
+void RotateAdjustTempo(rotate_param_t *params, float rot)
 {
-    int16_t temp = params->period + rot;
-    params->period = min_int(max_int(5, temp), 500);
+    params->period = fminf(fmaxf(params->period + rot, 5.0f), 500.0f);
 }
 
-RGB RotateUpdate(uint8_t pdx, uint8_t idx, size_t psize, const RGB *pal, int16_t cycle, int16_t period)
+RGB RotateUpdate(uint8_t pdx, uint8_t idx, size_t psize, const RGB *pal, int16_t cycle, float period)
 {
     uint8_t tdx = pdx + idx;
     uint8_t ndx = tdx + 1;
