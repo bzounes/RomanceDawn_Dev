@@ -210,10 +210,11 @@ void BLEInit(void) {}
 int ble_att_mtu(uint16_t c) { return 0; }
 struct os_mbuf *ble_hs_mbuf_from_flat(const void *data, uint16_t len) { return NULL; }
 int ble_gatts_notify_custom(uint16_t c, uint16_t handle, struct os_mbuf *om) { return 0; }
-void i2c_master_init(i2c_master_bus_handle_t *bus) {}
-void i2c_dev_init(i2c_master_bus_handle_t *bus, i2c_master_dev_handle_t *dev, uint16_t addr) {}
-void i2c_sensor_mpu6050_init(i2c_master_dev_handle_t *dev, mpu6050_handle_t *mpu, uint16_t addr) {}
-esp_err_t mpu6050_get_deviceid(mpu6050_handle_t s, uint8_t *const id) { return ESP_OK; }
+void vTaskDelete(TaskHandle_t task) {}
+esp_err_t i2c_master_init(i2c_master_bus_handle_t *bus) { return ESP_OK; }
+esp_err_t i2c_dev_init(i2c_master_bus_handle_t *bus, i2c_master_dev_handle_t *dev, uint16_t addr) { return ESP_OK; }
+esp_err_t i2c_master_bus_reset(i2c_master_bus_handle_t bus) { return ESP_OK; }
+esp_err_t i2c_sensor_mpu6050_config(mpu6050_handle_t mpu) { return ESP_OK; }
+mpu6050_handle_t mpu6050_create(i2c_master_dev_handle_t *port, uint16_t addr) { return NULL; }
 esp_err_t mpu6050_get_acce_and_raw(mpu6050_handle_t s, mpu6050_acce_value_t *const a, mpu6050_raw_acce_value_t *const r) { return ESP_OK; }
 esp_err_t mpu6050_get_gyro_and_raw(mpu6050_handle_t s, mpu6050_gyro_value_t *const g, mpu6050_raw_gyro_value_t *const r) { return ESP_OK; }
-esp_err_t mpu6050_get_temp(mpu6050_handle_t s, mpu6050_temp_value_t *const t) { return ESP_OK; }

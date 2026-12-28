@@ -28,7 +28,9 @@ void FireInit(fire_param_t *params)
 
 void FireAdjutsTempo(fire_param_t *params, float rot)
 {
-    params->period = fminf(fmaxf(params->period + rot, 50.0f), 10000.0f);
+    // scale instead of add, so a twist feels the same at any speed
+    float period = params->period * exp2f(rot / FIRE_TEMPO_DEG);
+    params->period = fminf(fmaxf(period, 50.0f), 10000.0f);
 }
 
 RGB FireRender(fire_param_t *params, float upper, float mid, float dist)

@@ -64,6 +64,11 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     // convert from struct to a more useable format
     convert_acc_to_arr(acce, eng->current_frame->acce);
     convert_gyr_to_arr(gyro, eng->current_frame->gyro);
+    if (eng->current_frame->n == 0)
+    {
+        // nothing to compare the first frame to, so its jerk is zero
+        memcpy(eng->prev_frame->acce, eng->current_frame->acce, sizeof(eng->prev_frame->acce));
+    }
     // calculate jerk from accelerometer data
     for (uint8_t j = 0; j < 3; j++)
     {
@@ -110,6 +115,14 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
 
     return GESTURE_OK;
 }   
+
+void restart_gesture_engine(gesture_engine_t *eng)
+{
+    eng->current_frame->n = -1;
+    eng->gest = GESTURE_NONE;
+    gesture_pos_reset(eng->tpos);
+    gesture_impulse_reset(eng->imp);
+}
 
 void shutdown_engine(gesture_engine_t *eng)
 {

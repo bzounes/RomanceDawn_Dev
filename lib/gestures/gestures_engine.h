@@ -29,6 +29,8 @@ typedef struct
 // Initialize gesture enginer
 gesture_engine_error_t init_gesture_engine(gesture_engine_t *eng);
 gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t *acce, mpu6050_gyro_value_t *gyro, int64_t t);
+// forget previous samples and pending gestures, e.g. after a gap in the sensor data
+void restart_gesture_engine(gesture_engine_t *eng);
 void shutdown_engine(gesture_engine_t *eng);
 
 #endif

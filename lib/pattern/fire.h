@@ -7,6 +7,7 @@
 #define FIRE_H
 #include "stdlib.h"
 #include "led_control.h"
+#define FIRE_TEMPO_DEG 90.0f // twist that doubles or halves the flicker speed
 typedef struct
 {
     float upper; // Upper range

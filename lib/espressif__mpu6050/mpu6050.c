@@ -16,7 +16,7 @@
 #define RAD_TO_DEG                  57.27272727f /*!< Radians to degrees */
 
 /* I2C Configurations*/
-#define I2C_MASTER_TIMEOUT_MS       1000
+#define I2C_MASTER_TIMEOUT_MS       50
 
 /* MPU6050 register */
 #define MPU6050_GYRO_CONFIG         0x1Bu
@@ -53,7 +53,6 @@ static esp_err_t mpu6050_write(mpu6050_handle_t sensor, const uint8_t *const dat
 
     i2c_master_dev_handle_t dev_hdl = *sens->bus;
     ret = i2c_master_transmit(dev_hdl, data_buf, data_len, I2C_MASTER_TIMEOUT_MS);
-    assert(ESP_OK == ret);
 
     return ret;
 }
@@ -66,7 +65,6 @@ static esp_err_t mpu6050_read(mpu6050_handle_t sensor, const uint8_t reg_start_a
 
     i2c_master_dev_handle_t dev_hdl = *sens->bus;
     ret = i2c_master_transmit_receive(dev_hdl, &reg_start_addr, 1, data_buf, data_len, I2C_MASTER_TIMEOUT_MS);
-    assert(ESP_OK == ret);
 
     return ret;
 }
@@ -359,7 +357,7 @@ inline uint8_t mpu6050_is_fifo_overflow_interrupt(uint8_t interrupt_status)
 
 esp_err_t mpu6050_get_raw_acce(mpu6050_handle_t sensor, mpu6050_raw_acce_value_t *const raw_acce_value)
 {
-    uint8_t data_rd[6];
+    uint8_t data_rd[6] = {0};
     esp_err_t ret = mpu6050_read(sensor, MPU6050_ACCEL_XOUT_H, data_rd, sizeof(data_rd));
 
     raw_acce_value->raw_acce_x = (int16_t)((data_rd[0] << 8) + (data_rd[1]));
@@ -370,7 +368,7 @@ esp_err_t mpu6050_get_raw_acce(mpu6050_handle_t sensor, mpu6050_raw_acce_value_t
 
 esp_err_t mpu6050_get_raw_gyro(mpu6050_handle_t sensor, mpu6050_raw_gyro_value_t *const raw_gyro_value)
 {
-    uint8_t data_rd[6];
+    uint8_t data_rd[6] = {0};
     esp_err_t ret = mpu6050_read(sensor, MPU6050_GYRO_XOUT_H, data_rd, sizeof(data_rd));
 
     raw_gyro_value->raw_gyro_x = (int16_t)((data_rd[0] << 8) + (data_rd[1]));

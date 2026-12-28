@@ -21,7 +21,6 @@
 #define I2C_MASTER_FREQ_HZ 100000 /*!< I2C master clock frequency */
 #define I2C_MASTER_TX_BUF_DISABLE   0 /*!< I2C master doesn't need buffer */
 #define I2C_MASTER_RX_BUF_DISABLE   0 /*!< I2C master doesn't need buffer */
-#define I2C_MASTER_TIMEOUT_MS       1000
 
 // datatypes
 typedef struct 
@@ -43,8 +42,9 @@ typedef struct
 } rot_ang_t;
 
 //prototypes
-void i2c_master_init(i2c_master_bus_handle_t *bus_handle);
-void i2c_dev_init(i2c_master_bus_handle_t *bus_handle, i2c_master_dev_handle_t *dev_handle, uint16_t addr);
-void i2c_sensor_mpu6050_init(i2c_master_dev_handle_t *dev_handle, mpu6050_handle_t *mpu, uint16_t addr);
+esp_err_t i2c_master_init(i2c_master_bus_handle_t *bus_handle);
+esp_err_t i2c_dev_init(i2c_master_bus_handle_t *bus_handle, i2c_master_dev_handle_t *dev_handle, uint16_t addr);
+// configure and wake the sensor. Also used to bring it back after an error
+esp_err_t i2c_sensor_mpu6050_config(mpu6050_handle_t mpu);
 
 #endif

@@ -19,6 +19,7 @@
 typedef int esp_err_t;
 #define ESP_OK 0
 #define ESP_FAIL -1
+#define ESP_ERR_INVALID_RESPONSE 0x108
 static inline const char *esp_err_to_name(esp_err_t e) { return e == ESP_OK ? "ESP_OK" : "ESP_FAIL"; }
 
 extern bool sim_log; // set by --log
@@ -50,6 +51,7 @@ typedef struct sim_queue *QueueHandle_t;
 #define configMAX_PRIORITIES 25
 static inline int xPortGetCoreID(void) { return 1; }
 void vTaskDelay(TickType_t ticks);
+void vTaskDelete(TaskHandle_t task);
 BaseType_t xTaskCreatePinnedToCore(void (*fn)(void *), const char *name, uint32_t stack, void *arg,
                                    unsigned prio, TaskHandle_t *hdl, int core);
 SemaphoreHandle_t xSemaphoreCreateBinary(void);
@@ -74,6 +76,7 @@ typedef int gpio_num_t;
 typedef void (*gpio_isr_t)(void *);
 typedef void *i2c_master_bus_handle_t;
 typedef void *i2c_master_dev_handle_t;
+esp_err_t i2c_master_bus_reset(i2c_master_bus_handle_t bus);
 
 // --- BLE: only what imu_notify() needs ---
 #define BLE_HS_ENOTCONN 7
