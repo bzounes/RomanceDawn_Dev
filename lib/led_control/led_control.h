@@ -78,7 +78,6 @@ typedef enum
 {
     PNAME_FULL = 0,
     PNAME_FIRE,
-    PNAME_SOFT,
     PNAME_SNOW_GLOBE,
     PNAME_RAIN,
     PNAME_SOLAR,

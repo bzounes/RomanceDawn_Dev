@@ -99,7 +99,6 @@ RGB SolarBackgroundColor(solar_param_t *params, float angle)
 
 RGB SolarRenderScene(solar_param_t *params, float angle, RGB c, uint8_t idx)
 {
-    RGB output;
     if (angle > params->sunset_angle_high)
     {
         //rendering moon
