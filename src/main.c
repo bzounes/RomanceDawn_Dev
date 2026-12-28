@@ -27,6 +27,8 @@
 #define LED_REF 2 // release every 10 ms for 100 hz
 #define MPU_REF 2 // release every 20 ms for 50 hz
 #define PKT_SIZE 4
+#define SENSOR_MAX_ERRORS 5 // failed reads in a row before the sensor is restarted
+#define SENSOR_RETRY_MS 500 // wait between restart attempts
 
 #define IMU_STREAM 0
 #define LED_ENABLE 1
@@ -62,6 +64,22 @@ QueueHandle_t angleQueue, eventQueue;
 int64_t TimeUs(struct timeval *tv_now)
 {
     return (int64_t)tv_now->tv_sec * 1000000L + (int64_t)tv_now->tv_usec;
+}
+
+// flash color that identifies a twist mode
+static RGB *ModeFlash(twist_mode_t mode)
+{
+    switch (mode)
+    {
+    case TWIST_BRIGHTNESS:
+        return &brt_flash;
+    case TWIST_TEMPO:
+        return &tmp_flash;
+    case TWIST_PALLETE:
+        return &pal_flash;
+    default:
+        return &clr_flash;
+    }
 }
 
 TaskHandle_t led_task_hdl = NULL;
@@ -114,7 +132,7 @@ void LedTask(void *pvParameters)
         if (xQueueReceive(angleQueue, &eng_data, 0) == pdPASS && LED_ENABLE)
         {
             data = *eng_data.tpos;
-            if (!led_state.locked && GEST_ENABLE)
+            if (!led_state.locked && data.active && GEST_ENABLE)
             {
                 switch (led_state.twist_mode)
                 {
@@ -134,23 +152,23 @@ void LedTask(void *pvParameters)
                     break;
                 case TWIST_BRIGHTNESS:
                     led_state.brightness += data.rot.angle/720.0f;
-                    if (led_state.brightness > 0.5)
+                    if (led_state.brightness > BRIGHTNESS_MAX)
                     {
-                        led_state.brightness = 0.5;
+                        led_state.brightness = BRIGHTNESS_MAX;
                     }
-                    else if (led_state.brightness < 0.0)
+                    else if (led_state.brightness < BRIGHTNESS_MIN)
                     {
-                        led_state.brightness = 0.0;
+                        led_state.brightness = BRIGHTNESS_MIN;
                     }
                     break;
                 case TWIST_TEMPO:
                     switch (led_state.pat->name)
                     {
                         case PNAME_FIRE:
-                            FireAdjutsTempo((fire_param_t *)led_state.pat->params, (int16_t)data.rot.angle);
+                            FireAdjutsTempo((fire_param_t *)led_state.pat->params, data.rot.angle);
                             break;
                         case PNAME_ROTATE:
-                            RotateAdjustTempo((rotate_param_t *)led_state.pat->params, (int16_t)data.rot.angle);
+                            RotateAdjustTempo((rotate_param_t *)led_state.pat->params, data.rot.angle);
                             break;
                         case PNAME_SPARKLE:
                             SparkleAdjustTempo((sparkle_param_t *)led_state.pat->params, data.rot.angle);
@@ -159,14 +177,11 @@ void LedTask(void *pvParameters)
                             SnowAdjustTempo((snow_param_t *)led_state.pat->params, data.rot.angle);
                             break;
                         case PNAME_SOLAR:
-                            SolarAdjustTempo((solar_param_t *)led_state.pat->params, (int16_t)data.rot.angle);
+                            SolarAdjustTempo((solar_param_t *)led_state.pat->params, data.rot.angle);
                             break;
                         case PNAME_LOG_POSE:
-                            // one full turn is 10 minutes. Ignore gyro bias at rest
-                            if (fabsf(data.rot.w) > 5.0f)
-                            {
-                                LogPoseAdjustVoyage((log_pose_param_t *)led_state.pat->params, data.rot.angle*(600.0f/360.0f));
-                            }
+                            // one full turn is 10 minutes
+                            LogPoseAdjustVoyage((log_pose_param_t *)led_state.pat->params, data.rot.angle*(600.0f/360.0f));
                             break;
                         default:
                             led_state.tempo += (uint64_t)data.rot.angle*1000;
@@ -227,7 +242,7 @@ void LedTask(void *pvParameters)
                 }
                 
             }           
-            else if (gest == GESTURE_DOUBLE_TAP)
+            else if (gest == GESTURE_DOUBLE_TAP && !led_state.locked)
             {
                 if (led_state.pat->pdx == 0)
                 {
@@ -239,9 +254,6 @@ void LedTask(void *pvParameters)
                 {
                 case TWIST_COLOR:
                     led_state.twist_mode = TWIST_BRIGHTNESS;
-                    flash.t0 = esp_timer_get_time();
-                    flash.active = true;
-                    flash.clr = &clr_flash;
                     break;
                 case TWIST_BRIGHTNESS:
                     if (led_state.pat->pat_type == PATTERN_STATIC)
@@ -252,9 +264,6 @@ void LedTask(void *pvParameters)
                     {
                         led_state.twist_mode = TWIST_TEMPO;
                     }
-                    flash.t0 = esp_timer_get_time();
-                    flash.active = true;
-                    flash.clr = &brt_flash;
                     break;
                 case TWIST_TEMPO:
                     switch (led_state.pat->name)
@@ -268,16 +277,9 @@ void LedTask(void *pvParameters)
                         led_state.twist_mode = TWIST_BRIGHTNESS;
                         break;
                     }
-                    
-                    flash.t0 = esp_timer_get_time();
-                    flash.active = true;
-                    flash.clr = &tmp_flash;
                     break;                   
                 case TWIST_PALLETE:
-                    led_state.twist_mode = TWIST_COLOR;
-                    flash.t0 = esp_timer_get_time();
-                    flash.active = true;
-                    flash.clr = &pal_flash;
+                    led_state.twist_mode = (led_state.pat->name == PNAME_ROTATE) ? TWIST_BRIGHTNESS : TWIST_COLOR;
                     //update the active pattern with the new palette
                     switch(led_state.pat->name)
                     {
@@ -298,7 +300,9 @@ void LedTask(void *pvParameters)
                     ESP_LOGI("LED","Working on it");
                     break;
                 };
-                
+                flash.t0 = esp_timer_get_time();
+                flash.active = true;
+                flash.clr = ModeFlash(led_state.twist_mode);            
             }           
             else if (gest == GESTURE_SHAKE)
             {
@@ -403,7 +407,7 @@ void LedTask(void *pvParameters)
                             fclr = ScaleBrightness(&fclr, led_state.brightness);
                             led_strip_set_pixel(strip, ldx, fclr.r, fclr.g, fclr.b);
                             cycle_counter++;
-                            if (cycle_counter == params->period)
+                            if (cycle_counter >= params->period)
                             {
                                 cycle_counter = 0;
                             }
@@ -591,30 +595,69 @@ int imu_notify(const void *data, uint16_t len)
     return ble_gatts_notify_custom(conn, imu_val_handle, om);
 }
 
+// Read one sample. All zeros means the sensor lost power and went back to sleep,
+// since gravity always shows up on at least one axis
+static esp_err_t ReadSensor(mpu6050_handle_t mpu, mpu6050_acce_value_t *acce, mpu6050_raw_acce_value_t *racce,
+                            mpu6050_gyro_value_t *gyro, mpu6050_raw_gyro_value_t *rgyro)
+{
+    esp_err_t ret = mpu6050_get_acce_and_raw(mpu, acce, racce);
+    if (ret != ESP_OK)
+    {
+        return ret;
+    }
+    ret = mpu6050_get_gyro_and_raw(mpu, gyro, rgyro);
+    if (ret != ESP_OK)
+    {
+        return ret;
+    }
+    if (racce->raw_acce_x == 0 && racce->raw_acce_y == 0 && racce->raw_acce_z == 0)
+    {
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    return ESP_OK;
+}
+
+// Configure the sensor, retrying until it answers. The lights keep running meanwhile
+static void StartSensor(i2c_master_bus_handle_t bus, mpu6050_handle_t mpu)
+{
+    while (i2c_sensor_mpu6050_config(mpu) != ESP_OK)
+    {
+        ESP_LOGW(TAG, "Sensor not responding, retrying");
+        vTaskDelay(pdMS_TO_TICKS(SENSOR_RETRY_MS));
+        i2c_master_bus_reset(bus); // frees a stuck data line
+    }
+}
+
 TaskHandle_t mpu_task_hdl = NULL;
 void MpuTask(void *pvParameters)
 {
     i2c_master_bus_handle_t bus_handle;
     i2c_master_dev_handle_t dev_handle;
     mpu6050_handle_t mpu6050 = NULL;
-    // Initalize the i2c bus
-    i2c_master_init(&bus_handle);
-    // Initialize the bus for the first senso
-    i2c_dev_init(&bus_handle, &dev_handle, MPU6050_I2C_ADDRESS);
-    // Initializae the bus for the second sensor
+    // Initalize the i2c bus and add the sensor to it
+    esp_err_t ret = i2c_master_init(&bus_handle);
+    if (ret == ESP_OK)
+    {
+        ret = i2c_dev_init(&bus_handle, &dev_handle, MPU6050_I2C_ADDRESS);
+    }
+    if (ret != ESP_OK)
+    {
+        ESP_LOGE(TAG, "Failed to set up I2C: %s. Running without gestures", esp_err_to_name(ret));
+        vTaskDelete(NULL);
+        return;
+    }
     ESP_LOGI(TAG, "I2C initialized successfully");
-    // Initalize first accelerometer
-    i2c_sensor_mpu6050_init(&dev_handle, &mpu6050, MPU6050_I2C_ADDRESS);
-    uint8_t mpu6050_deviceid;
-    mpu6050_get_deviceid(mpu6050, &mpu6050_deviceid);
-    ESP_LOGI(TAG,"MPU6050 Initialized for device: %x", mpu6050_deviceid);
+    // Initalize accelerometer
+    mpu6050 = mpu6050_create(&dev_handle, MPU6050_I2C_ADDRESS);
+    StartSensor(bus_handle, mpu6050);
+    ESP_LOGI(TAG, "MPU6050 initialized");
     mpu6050_acce_value_t acce;
     mpu6050_gyro_value_t gyro;
-    mpu6050_temp_value_t temp;
     mpu6050_raw_acce_value_t racce;
     mpu6050_raw_gyro_value_t rgyro;
     int64_t rStart_us;
     uint8_t counter = 0;
+    uint8_t errors = 0;
     // initialize gesture engine
     gesture_engine_t eng = {NULL, GESTURE_NONE, NULL, NULL, NULL};
     char buff[20];
@@ -623,7 +666,7 @@ void MpuTask(void *pvParameters)
         while(true)
         {
             ESP_LOGI(TAG,"FAILED TO INITALIZE GESTURE ENGINE");
-            vTaskDelay(pdTICKS_TO_MS(1000));
+            vTaskDelay(pdMS_TO_TICKS(1000));
         }
     }
     ESP_LOGI(TAG,"INITALIZED GESTURE ENGINE");
@@ -632,9 +675,22 @@ void MpuTask(void *pvParameters)
         xSemaphoreTake(mpu_sem, portMAX_DELAY);
         // Read from device 1
         rStart_us = esp_timer_get_time();
-        mpu6050_get_acce_and_raw(mpu6050, &acce, &racce);
-        mpu6050_get_gyro_and_raw(mpu6050, &gyro, &rgyro);
-        mpu6050_get_temp(mpu6050, &temp);
+        ret = ReadSensor(mpu6050, &acce, &racce, &gyro, &rgyro);
+        if (ret != ESP_OK)
+        {
+            // skip this sample, and restart the sensor if it keeps failing
+            errors++;
+            ESP_LOGW(TAG, "Sensor read failed (%d in a row): %s", errors, esp_err_to_name(ret));
+            if (errors >= SENSOR_MAX_ERRORS)
+            {
+                i2c_master_bus_reset(bus_handle);
+                StartSensor(bus_handle, mpu6050);
+                restart_gesture_engine(&eng); // the gap must not look like a tap
+                errors = 0;
+            }
+            continue;
+        }
+        errors = 0;
         // proccess data
         update_engine(&eng, &acce, &gyro, esp_timer_get_time());
         // Send copy of current position struct

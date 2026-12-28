@@ -59,6 +59,8 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     {
         eng->current_frame->n = 0;
         eng->current_frame->dt = 0;
+        // nothing to compare the first frame to, so its jerk is zero
+        memcpy(eng->prev_frame->acce, eng->current_frame->acce, sizeof(eng->prev_frame->acce));
     }
     eng->current_frame->ts = t;
     // convert from struct to a more useable format
@@ -109,7 +111,15 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     }
 
     return GESTURE_OK;
-}   
+}
+
+void restart_gesture_engine(gesture_engine_t *eng)
+{
+    eng->current_frame->n = -1;
+    eng->gest = GESTURE_NONE;
+    gesture_pos_reset(eng->tpos);
+    gesture_impulse_reset(eng->imp);
+}
 
 void shutdown_engine(gesture_engine_t *eng)
 {

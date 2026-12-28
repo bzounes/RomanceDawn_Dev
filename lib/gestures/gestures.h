@@ -43,8 +43,9 @@ typedef struct
 } rot_ang_t;
 
 //prototypes
-void i2c_master_init(i2c_master_bus_handle_t *bus_handle);
-void i2c_dev_init(i2c_master_bus_handle_t *bus_handle, i2c_master_dev_handle_t *dev_handle, uint16_t addr);
+esp_err_t i2c_master_init(i2c_master_bus_handle_t *bus_handle);
+esp_err_t i2c_dev_init(i2c_master_bus_handle_t *bus_handle, i2c_master_dev_handle_t *dev_handle, uint16_t addr);
+esp_err_t i2c_sensor_mpu6050_config(mpu6050_handle_t mpu);
 void i2c_sensor_mpu6050_init(i2c_master_dev_handle_t *dev_handle, mpu6050_handle_t *mpu, uint16_t addr);
 
 #endif

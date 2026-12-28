@@ -20,7 +20,7 @@ typedef struct
     RGB sun;
     RGB moon;
     vec3 up;
-    int16_t period;
+    float period;
     int16_t phase;
     float sunset_angle_high;
     float sunset_angle_low;
@@ -29,7 +29,7 @@ typedef struct
 }solar_param_t;
 
 void SolarInit(solar_param_t *params);
-void SolarAdjustTempo(solar_param_t *params, int16_t rot);
+void SolarAdjustTempo(solar_param_t *params, float rot);
 void SolarCalcApex(solar_param_t *params, gesture_frame_t *frame);
 float SolarCalcAngle(solar_param_t *params);
 RGB SolarBackgroundColor(solar_param_t *params, float angle);

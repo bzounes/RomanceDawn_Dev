@@ -30,5 +30,6 @@ typedef struct
 gesture_engine_error_t init_gesture_engine(gesture_engine_t *eng);
 gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t *acce, mpu6050_gyro_value_t *gyro, int64_t t);
 void shutdown_engine(gesture_engine_t *eng);
+void restart_gesture_engine(gesture_engine_t *eng);
 
 #endif

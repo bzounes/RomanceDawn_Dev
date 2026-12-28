@@ -7,16 +7,7 @@
 #include "fire.h"
 #include "grav_map.h"
 #include "esp_random.h"
-
-static inline int16_t min_int(int16_t a, int16_t b)
-{
-    return (a < b) ? a : b;
-}
-
-static inline int16_t max_int(int16_t a, int16_t b)
-{
-    return (a < b) ? b : a;
-}
+#include <math.h>
 
 void FireInit(fire_param_t *params)
 {
@@ -35,10 +26,10 @@ void FireInit(fire_param_t *params)
     params->mag = 0.25;
 }
 
-void FireAdjutsTempo(fire_param_t *params, int16_t rot)
+void FireAdjutsTempo(fire_param_t *params, float rot)
 {
-    uint16_t temp = params->period + rot;
-    params->period = min_int(max_int(temp, 50), 10000);
+    float period = params->period * exp2f(rot / FIRE_TEMPO_DEG);
+    params->period = fminf(fmaxf(period, 50.0f), 10000.0f);
 }
 
 RGB FireRender(fire_param_t *params, float upper, float mid, float dist)
