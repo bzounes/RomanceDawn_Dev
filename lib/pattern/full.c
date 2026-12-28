@@ -34,7 +34,7 @@ void FullUpdateColor(full_param_t *params, float rot)
     params->phase = (new_pos / params->divsize) - (float)params->pdx;
     params->pos = new_pos;
     params->cc = (params->pal.pal[params->pdx]);
-    ESP_LOGI("FULL","PDX: %d, Phase: %.2f, Pos: %.2f", params->pdx, params->phase, params->pos);
+    //ESP_LOGI("FULL","PDX: %d, Phase: %.2f, Pos: %.2f", params->pdx, params->phase, params->pos);
 }
 
 RGB FullRenderColor(full_param_t *params)

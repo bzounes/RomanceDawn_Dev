@@ -36,6 +36,8 @@ const uint8_t MPU6050_I2C_MASTER_INT_BIT =    (uint8_t) BIT3;
 const uint8_t MPU6050_FIFO_OVERFLOW_INT_BIT = (uint8_t) BIT4;
 const uint8_t MPU6050_MOT_DETECT_INT_BIT =    (uint8_t) BIT6;
 const uint8_t MPU6050_ALL_INTERRUPTS = (MPU6050_DATA_RDY_INT_BIT | MPU6050_I2C_MASTER_INT_BIT | MPU6050_FIFO_OVERFLOW_INT_BIT | MPU6050_MOT_DETECT_INT_BIT);
+static float acce_sens = 16384;
+static float gyro_sens = 131;
 
 typedef struct {
     i2c_master_dev_handle_t *bus;
@@ -120,7 +122,17 @@ esp_err_t mpu6050_sleep(mpu6050_handle_t sensor)
 esp_err_t mpu6050_config(mpu6050_handle_t sensor, const mpu6050_acce_fs_t acce_fs, const mpu6050_gyro_fs_t gyro_fs)
 {
     uint8_t config_regs[] = {MPU6050_GYRO_CONFIG, gyro_fs << 3,  acce_fs << 3};
-    return mpu6050_write(sensor, config_regs, sizeof(config_regs));
+    esp_err_t ret = mpu6050_write(sensor, config_regs, sizeof(config_regs));
+    if (ret != ESP_OK)
+    {
+        return ret;
+    }
+    ret = mpu6050_get_acce_sensitivity(sensor, &acce_sens);
+    if (ret != ESP_OK)
+    {
+        return ret;
+    }
+    return mpu6050_get_gyro_sensitivity(sensor, &gyro_sens);
 }
 
 esp_err_t mpu6050_config_filter(mpu6050_handle_t sensor, const mpu6050_filter_t filter)
@@ -400,21 +412,13 @@ esp_err_t mpu6050_get_acce(mpu6050_handle_t sensor, mpu6050_acce_value_t *const 
 esp_err_t mpu6050_get_acce_and_raw(mpu6050_handle_t sensor, mpu6050_acce_value_t *const acce_value, mpu6050_raw_acce_value_t *const raw_acce)
 {
     esp_err_t ret;
-    float acce_sensitivity;
-    //mpu6050_raw_acce_value_t raw_acce;
-
-    ret = mpu6050_get_acce_sensitivity(sensor, &acce_sensitivity);
-    if (ret != ESP_OK) {
-        return ret;
-    }
     ret = mpu6050_get_raw_acce(sensor, raw_acce);
     if (ret != ESP_OK) {
         return ret;
     }
-
-    acce_value->acce_x = raw_acce->raw_acce_x / acce_sensitivity;
-    acce_value->acce_y = raw_acce->raw_acce_y / acce_sensitivity;
-    acce_value->acce_z = raw_acce->raw_acce_z / acce_sensitivity;
+    acce_value->acce_x = raw_acce->raw_acce_x / acce_sens;
+    acce_value->acce_y = raw_acce->raw_acce_y / acce_sens;
+    acce_value->acce_z = raw_acce->raw_acce_z / acce_sens;
     return ESP_OK;
 }
 
@@ -442,21 +446,14 @@ esp_err_t mpu6050_get_gyro(mpu6050_handle_t sensor, mpu6050_gyro_value_t *const 
 esp_err_t mpu6050_get_gyro_and_raw(mpu6050_handle_t sensor, mpu6050_gyro_value_t *const gyro_value, mpu6050_raw_gyro_value_t *const raw_gyro)
 {
     esp_err_t ret;
-    float gyro_sensitivity;
-    //mpu6050_raw_gyro_value_t raw_gyro;
-
-    ret = mpu6050_get_gyro_sensitivity(sensor, &gyro_sensitivity);
-    if (ret != ESP_OK) {
-        return ret;
-    }
     ret = mpu6050_get_raw_gyro(sensor, raw_gyro);
     if (ret != ESP_OK) {
         return ret;
     }
 
-    gyro_value->gyro_x = raw_gyro->raw_gyro_x / gyro_sensitivity;
-    gyro_value->gyro_y = raw_gyro->raw_gyro_y / gyro_sensitivity;
-    gyro_value->gyro_z = raw_gyro->raw_gyro_z / gyro_sensitivity;
+    gyro_value->gyro_x = raw_gyro->raw_gyro_x / gyro_sens;
+    gyro_value->gyro_y = raw_gyro->raw_gyro_y / gyro_sens;
+    gyro_value->gyro_z = raw_gyro->raw_gyro_z / gyro_sens;
     return ESP_OK;
 }
 
