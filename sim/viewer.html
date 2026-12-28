@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RomanceDawn simulator</title>
+<style>
+  :root { color-scheme: dark; --ink: #dfe6ee; --dim: #8d9aa9; --line: #2a333e; --accent: #f0a24a; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; background: #0b0f14; color: var(--ink);
+         font: 14px/1.4 system-ui, sans-serif; }
+  header { padding: 14px 18px 0; }
+  h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  header p { margin: 2px 0 0; color: var(--dim); overflow-wrap: anywhere; }
+  #stage { flex: 1; position: relative; min-height: 220px; cursor: grab; touch-action: none; }
+  #stage:active { cursor: grabbing; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #event { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: var(--accent);
+           font-weight: 600; pointer-events: none; }
+  footer { padding: 10px 18px 16px; border-top: 1px solid var(--line); }
+  #track { position: relative; }
+  #scrub { width: 100%; margin: 0; }
+  #marks { position: relative; height: 8px; margin: 0 8px; }
+  #marks i { position: absolute; width: 2px; height: 8px; background: var(--accent); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-top: 6px; }
+  label { display: flex; gap: 8px; align-items: center; color: var(--dim); }
+  .row input[type=range] { width: 110px; }
+  input { accent-color: var(--accent); }
+  button, select { font: inherit; color: var(--ink); background: #18202a; border: 1px solid var(--line);
+                   border-radius: 6px; padding: 5px 12px; }
+  button { min-width: 72px; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #time { font-variant-numeric: tabular-nums; min-width: 110px; }
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><p id="motion"></p></header>
+<div id="stage"><canvas id="room"></canvas><canvas id="globe"></canvas><div id="event" role="status"></div></div>
+<footer>
+  <div id="track"><div id="marks"></div><input id="scrub" type="range" min="0" value="0" aria-label="Time"></div>
+  <div class="row">
+    <button id="play">Pause</button><span id="time"></span>
+    <label>Speed <select id="speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option>
+      <option value="1" selected>1x</option><option value="4">4x</option><option value="20">20x</option></select></label>
+    <label>Exposure <input id="exposure" type="range" min="0" max="5" step="0.1" value="2.6"></label>
+    <label>Diffusion <input id="diffusion" type="range" min="0" max="1" step="0.01" value="0.7"></label>
+    <label><input id="dots" type="checkbox"> LED positions</label>
+    <button id="reset">Reset view</button>
+  </div>
+</footer>
+<script>
+const SIM = /*SIM_DATA*/null;
+const $ = id => document.getElementById(id);
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const N = SIM.leds.length;
+const colors = bytes(SIM.colors), turns = new Int16Array(bytes(SIM.turns).buffer);
+const count = turns.length / 4, duration = (count - 1) * SIM.dt;
+$('title').textContent = SIM.title;
+$('motion').textContent = SIM.motion;
+document.title = SIM.title + ' – RomanceDawn simulator';
+$('scrub').max = Math.max(count - 1, 0);
+for (const [t, name] of SIM.events) {
+  const m = document.createElement('i');
+  m.style.left = 100 * t / (duration || 1) + '%';
+  m.title = name + ' ' + t.toFixed(2) + 's';
+  $('marks').append(m);
+}
+
+const gl = $('globe').getContext('webgl', { premultipliedAlpha: false });
+const VS = 'attribute vec2 a; varying vec2 p; uniform vec2 aspect; void main(){ p = a * aspect - vec2(0., aspect.y * 0.14); gl_Position = vec4(a, 0., 1.); }';
+// Light adds up in linear space, is spread by the diffuser, then encoded for the screen
+const FS = `precision highp float; varying vec2 p;
+uniform vec3 led[${N}]; uniform vec3 col[${N}]; uniform float focus, exposure, dots, px;
+void main(){
+  float r = length(p); if (r > 1. + px) discard;
+  vec3 n = vec3(p, sqrt(max(1. - r*r, 0.))); vec3 sum = vec3(0.); float w = 0., near = -1.;
+  for (int i = 0; i < ${N}; i++) { float d = dot(n, led[i]); float k = exp(focus * (d - 1.)); sum += k * col[i]; w += k; near = max(near, d); }
+  vec3 c = sum / max(w, .35) * exposure;
+  c /= max(1., max(c.r, max(c.g, c.b)));
+  c = pow(c, vec3(1. / 2.2)) * mix(.8, 1., n.z) + vec3(.035, .045, .06);
+  if (dots > .5 && near > .9988) c = mix(c, vec3(1.), .55);
+  gl_FragColor = vec4(c, clamp((1. - r) / px + 1., 0., 1.));
+}`;
+let U = null;
+if (gl) {
+  const prog = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+    gl.attachShader(prog, s);
+  }
+  gl.linkProgram(prog); gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const a = gl.getAttribLocation(prog, 'a');
+  gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+  U = Object.fromEntries(['led', 'col', 'focus', 'exposure', 'dots', 'px', 'aspect'].map(n => [n, gl.getUniformLocation(prog, n)]));
+} else $('event').textContent = 'This browser has WebGL turned off, so the globe cannot be drawn.';
+
+// Room axes: z up. The camera orbits by az and el
+const HOME = { az: 1.2, el: 0.35 };
+const MID = 0.43; // globe center, leaves space for the ring below
+let cam = { ...HOME }, clock = 0, playing = count > 1, last = 0, dirty = true;
+function toCamera(v) {
+  const ca = Math.cos(cam.az), sa = Math.sin(cam.az), ce = Math.cos(cam.el), se = Math.sin(cam.el);
+  const x = ca * v[0] + sa * v[1], y = -sa * v[0] + ca * v[1];
+  return [x, se * y + ce * v[2], -ce * y + se * v[2]];
+}
+function turn(q, v) {
+  const [w, x, y, z] = q, [a, b, c] = v;
+  const tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a);
+  return [a + w * tx + y * tz - z * ty, b + w * ty + z * tx - x * tz, c + w * tz + x * ty - y * tx];
+}
+function drawRoom(w, h, scale) {
+  const g = $('room').getContext('2d');
+  g.clearRect(0, 0, w, h);
+  const at = (deg, r) => { const a = deg * Math.PI / 180, p = toCamera([r * Math.sin(a), r * Math.cos(a), -1.08]);
+                           return [w / 2 + p[0] * scale, h * MID - p[1] * scale]; };
+  g.strokeStyle = '#3b4756'; g.lineWidth = devicePixelRatio;
+  g.beginPath();
+  for (let d = 0; d <= 360; d += 4) g.lineTo(...at(d, 1.3));
+  for (let d = 0; d < 360; d += 15) { g.moveTo(...at(d, 1.3)); g.lineTo(...at(d, d % 90 ? 1.35 : 1.42)); }
+  g.stroke();
+  g.fillStyle = '#8d9aa9'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 12 * devicePixelRatio + 'px system-ui, sans-serif';
+  for (let d = 0; d < 360; d += 90) g.fillText(d + '°', ...at(d, 1.54));
+}
+function draw() {
+  const box = $('stage').getBoundingClientRect(), w = Math.round(box.width * devicePixelRatio), h = Math.round(box.height * devicePixelRatio);
+  for (const id of ['room', 'globe']) if ($(id).width !== w || $(id).height !== h) { $(id).width = w; $(id).height = h; }
+  const scale = Math.min(w / 3.4, h / 3.4), f = Math.min(Math.round(clock / SIM.dt), count - 1);
+  drawRoom(w, h, scale);
+  if (gl) {
+    const q = [0, 1, 2, 3].map(i => turns[4 * f + i] / 32767), pos = new Float32Array(3 * N), col = new Float32Array(3 * N);
+    SIM.leds.forEach((v, i) => pos.set(toCamera(turn(q, v)), 3 * i));
+    for (let i = 0; i < 3 * N; i++) col[i] = colors[3 * N * f + i] / 255;
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform3fv(U.led, pos); gl.uniform3fv(U.col, col);
+    gl.uniform1f(U.focus, 1500 * Math.pow(0.008, +$('diffusion').value));
+    gl.uniform1f(U.exposure, Math.pow(2, +$('exposure').value));
+    gl.uniform1f(U.dots, $('dots').checked ? 1 : 0);
+    gl.uniform1f(U.px, 1.5 / scale); gl.uniform2f(U.aspect, w / 2 / scale, h / 2 / scale);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const ev = SIM.events.filter(e => clock >= e[0] && clock < e[0] + 1).pop();
+    const label = ev ? ev[1] : '';
+    if ($('event').textContent !== label) $('event').textContent = label;
+  }
+  $('scrub').value = f;
+  $('time').textContent = clock.toFixed(1) + ' / ' + duration.toFixed(1) + ' s';
+}
+function loop(now) {
+  if (playing) {
+    clock += Math.min((now - last) / 1000, 0.1) * $('speed').value;
+    if (clock > duration) clock = 0;
+    dirty = true;
+  }
+  last = now;
+  if (dirty) { dirty = false; draw(); }
+  requestAnimationFrame(loop);
+}
+function setPlaying(on) { playing = on; $('play').textContent = on ? 'Pause' : 'Play'; }
+$('play').onclick = () => setPlaying(!playing);
+$('scrub').oninput = e => { setPlaying(false); clock = e.target.value * SIM.dt; dirty = true; };
+$('reset').onclick = () => { cam = { ...HOME }; dirty = true; };
+for (const id of ['exposure', 'diffusion', 'dots']) $(id).oninput = () => { dirty = true; };
+$('stage').onpointerdown = e => $('stage').setPointerCapture(e.pointerId);
+$('stage').onpointermove = e => {
+  if (!$('stage').hasPointerCapture(e.pointerId)) return;
+  cam.az -= e.movementX * 0.008;
+  cam.el = Math.max(0, Math.min(1.5, cam.el + e.movementY * 0.008));
+  dirty = true;
+};
+addEventListener('keydown', e => { if (e.code === 'Space' && !/BUTTON|SELECT|INPUT/.test(e.target.tagName)) { e.preventDefault(); setPlaying(!playing); } });
+addEventListener('resize', () => { dirty = true; });
+setPlaying(playing);
+requestAnimationFrame(t => { last = t; loop(t); });
+</script>
+</body>
+</html>
