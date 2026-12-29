@@ -41,7 +41,7 @@ typedef struct
     float still; // seconds without movement
 
     // voyage
-    float clock; // free running time for the swell and tremble (s)
+    float clock; // time for the swell and tremble (s), wraps around zero
     float elapsed; // time spent sailing to the current island (s)
     float dawn; // time since dawn broke (s), negative while sailing
     uint8_t island;

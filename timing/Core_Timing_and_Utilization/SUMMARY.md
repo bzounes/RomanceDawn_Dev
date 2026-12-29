@@ -3,7 +3,7 @@
 **Recommendation: MPU task at 200 Hz (5 ms), LED task at 66.7 Hz (15 ms).**
 Every pattern met its deadlines while still, twisted and tapped, with no missed releases. The LED task always had at least 9.1 ms to spare, core 1 load stayed below 31%, and sum(C/T) stayed below 64%.
 
-One thing to check first: LogPose may get slower after running for several minutes (see below). By estimate it still fits at 66.7 Hz.
+LogPose got slower after running for several minutes, reaching 90% sum(C/T) but still meeting its deadlines. A fix is in place and needs a long run on the device to confirm it (see below).
 
 Source: 7 patterns, each still / twist / taps, at both LED rates. About 520 one-second windows at 50 Hz and 575 at 66.7 Hz.
 These traces were taken after the LED task was changed to draw each pattern once per frame. Earlier traces are in `archive/Attempt1`. The `LED_67Hz` folder is the 15 ms period.
@@ -41,19 +41,27 @@ Load and worst LED completion are listed as still / twist / taps. Load is measur
 
 **Twists and taps cost very little.** Leaving out LogPose, they add at most 0.24 ms to the mean LED time and 1.7 points of load.
 
-## LogPose at 50 Hz
+## LogPose slowdown
 
-LogPose averaged about 9 ms per frame at 50 Hz but 4.3-5.4 ms at 66.7 Hz. The release rate does not explain that.
+LogPose got slower the longer it ran: about 9 ms per frame in the 50 Hz traces, but 4.3-5.4 ms in the 66.7 Hz ones.
+A longer LogPose run at 66.7 Hz (about 20 one-second windows, 10 minutes after boot) showed the same slowdown:
 
-- **Likely cause:** the pattern's clock never resets, and the wave effect takes `sinf()` of it for every LED. The usual float `sinf()` switches to a much slower method above about 201 radians, which the two wave terms pass after about 4 and 6 minutes of LogPose. The 50 Hz session ran longer before these traces, so it could have passed both. This is not confirmed.
-- **Smaller effect:** the dawn animation adds up to about 1 ms per frame while it plays.
-- **If it happens at 66.7 Hz (estimate):** about 10 ms per frame against the 15 ms deadline, 53% load and 92% max sum(C/T). It still fits, but goes over 78%.
-- **To confirm:** leave LogPose running for 7 minutes at 66.7 Hz and watch `LED done`. A jump at about 4 minutes and another at about 6 would confirm it.
-- **To fix:** wrap the wave angles to 0-2 pi as they advance, so `sinf()` always gets a small input.
+| LogPose at 66.7 Hz | Traces above | After running longer |
+|---|---|---|
+| Mean LED completion | 4.3-5.4 ms | ~9.0 ms |
+| Worst LED completion (15 ms deadline) | 5.75 ms | 9.62 ms, 64% |
+| Core 1 load | 25-31% | ~51% |
+| Mean / max sum(C/T) | 55% / 62% | 82% / 90% |
+| Missed releases | 0 | 0 |
+
+- **It still met every deadline**, but went over the 78% limit.
+- **Likely cause:** the pattern's clock never reset, and `sinf()` gets much slower for inputs above about 201. The wave effect calls it twice per LED.
+- **Fix:** the clock now wraps, so the largest input is about 116 however long it runs. In a 10 minute simulation the slow inputs went from 2.8 million to 0, and the colors match an exact clock to within 2 steps out of 255.
+- **Still to do:** repeat the long run on the device. LED completion should stay under about 6 ms.
 
 ## Is it schedulable?
 
-- **Strict 78% limit:** both rates pass in every trace, on the mean and the max.
+- **Strict 78% limit:** both rates pass in every trace, on the mean and the max. Only the LogPose slowdown at 66.7 Hz, before its fix, went over.
 - **Actual limit:** 100%, because the periods divide evenly (5 into 15 or 20 ms) and faster tasks have higher priority. 78% is the general bound for three tasks with any periods.
 - **sum(C/T) overstates CPU use.** C is release-to-completion time, so it includes I2C and LED transfer waits, and LED time also includes MPU interruptions.
 

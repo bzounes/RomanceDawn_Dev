@@ -12,6 +12,9 @@
 #define LP_PI 3.14159265f
 #define DEG_TO_RAD (LP_PI / 180.0f)
 #define MAX_DT 0.1f // longest step integrated, e.g. after another pattern was showing
+// The clock wraps so sinf() and cosf() stay fast, they are slow for inputs above about 200.
+// Every wave repeats after this time as long as its speed is a multiple of 0.1 rad/s
+#define CLOCK_PERIOD (20.0f * LP_PI)
 
 // gyro bias: learned when the reading holds steady for STILL_TIME
 #define STILL_TIME 1.0f
@@ -176,6 +179,10 @@ void LogPoseUpdate(log_pose_param_t *p, const float acce[3], const float gyro[3]
     float dt = clampf((float)(ts - p->last_ts) / 1000000.0f, 0.0f, MAX_DT);
     p->last_ts = ts;
     p->clock += dt;
+    if (p->clock > CLOCK_PERIOD / 2.0f)
+    {
+        p->clock -= CLOCK_PERIOD;
+    }
 
     // Directions fixed in the room turn opposite to the globe
     vec3 rate = correct_gyro(p, w, dt);
