@@ -52,16 +52,14 @@ pattern_t **BuildAllPatterns(void)
     {
         return NULL;
     }
-    pattern_t *lmap = BuildLMap();
     // assemble array
-    arr[0] = lmap;
-    arr[1] = full;
-    arr[2] = fire;
-    arr[3] = rotate;
-    arr[4] = snow;
-    arr[5] = sparkle;
-    arr[6] = solar;
-    arr[7] = log_pose;
+    arr[0] = full;
+    arr[1] = fire;
+    arr[2] = rotate;
+    arr[3] = snow;
+    arr[4] = sparkle;
+    arr[5] = solar;
+    arr[6] = log_pose;
     return arr;
 }
 
