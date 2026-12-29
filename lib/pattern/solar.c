@@ -7,6 +7,8 @@
 #include "solar.h"
 #include <math.h>
 
+#define JMP_THRESH 0.1 // To calm down jitter of the object when moving
+
 void SolarInit(solar_param_t *params)
 {
     params->night = (RGB){0,0,25};
@@ -22,6 +24,7 @@ void SolarInit(solar_param_t *params)
     params->up = (vec3){0, 0, 1};
     params->sdx = calc_closest((vec3){0, 0, 1});
     params->mdx = calc_closest((vec3){0, 0, -1});
+    params->apex = 0;;
 }
 void SolarAdjustTempo(solar_param_t *params, float rot)
 {
@@ -43,7 +46,17 @@ void SolarCalcApex(solar_param_t *params, gesture_frame_t *frame)
         }
     }
     //update apex
-    params->up = (vec3){LED_GRAVITY[apex][0], LED_GRAVITY[apex][1], LED_GRAVITY[apex][2]};
+    if (apex != params->apex)
+    {
+        //check if distance between is greater than the threshold
+        float dist = calc_grav_distance(LED_GRAVITY[apex][0], LED_GRAVITY[apex][1], LED_GRAVITY[apex][2], params->apex);
+        if (dist > JMP_THRESH)
+        {
+            params->apex = apex;
+            params->up = (vec3){LED_GRAVITY[apex][0], LED_GRAVITY[apex][1], LED_GRAVITY[apex][2]};
+        }
+    }
+    //params->up = (vec3){LED_GRAVITY[apex][0], LED_GRAVITY[apex][1], LED_GRAVITY[apex][2]};
 }
 
 float SolarCalcAngle(solar_param_t *params)
@@ -62,7 +75,7 @@ RGB SolarBackgroundColor(solar_param_t *params, float angle)
 {
     RGB c;
     // render background color
-    if (angle< params->sunset_angle_low)
+    if (angle <= params->sunset_angle_low)
     {
         //day time
         c = params->day;
@@ -97,7 +110,7 @@ RGB SolarRenderScene(solar_param_t *params, float angle, RGB c, uint8_t idx)
             return params->moon;
         }
     }
-    else if (angle < params->sunset_angle_low)
+    else if (angle <= params->sunset_angle_low)
     {
         if(idx == params->sdx)
         {
@@ -109,7 +122,7 @@ RGB SolarRenderScene(solar_param_t *params, float angle, RGB c, uint8_t idx)
         // inbetween so render both
         if (idx == params->sdx)
         {
-            if (angle < 90.0)
+            if (angle <= 90.0)
             {
                 // transition sun to sunset color
                 return lerp(&params->sun, &params->sunset, (angle - params->sunset_angle_low)/(90.0 - params->sunset_angle_low));

@@ -26,6 +26,7 @@ typedef struct
     float sunset_angle_low;
     uint8_t sdx;
     uint8_t mdx;
+    uint8_t apex;
 }solar_param_t;
 
 void SolarInit(solar_param_t *params);
