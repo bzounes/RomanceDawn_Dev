@@ -57,6 +57,6 @@ Out of bounds reads and similar mistakes are reported as `runtime error` with th
 
 - Colors are an estimate of how LEDs look through a diffuser. Judge final colors on the globe.
 - It does not measure speed, so a pattern can run here and still be too slow for the ESP32.
-- Recordings replay at their own rate (about 33 Hz) while the globe samples at 50 Hz, so gesture
+- Recordings replay at their own rate (about 33 Hz) while the globe samples at 200 Hz, so gesture
   detection can differ. How the globe was held in a recording is estimated from its sensor data.
 - `host.c` copies the short loop in `MpuTask()` that feeds the gesture engine. Update it if that changes.

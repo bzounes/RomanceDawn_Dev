@@ -45,7 +45,7 @@ typedef struct sim_queue *QueueHandle_t;
 #define pdFALSE 0
 #define pdFAIL 0
 #define portMAX_DELAY 0xffffffffu
-#define portTICK_PERIOD_MS 10
+#define portTICK_PERIOD_MS 1
 #define pdMS_TO_TICKS(ms) ((ms) / portTICK_PERIOD_MS)
 #define pdTICKS_TO_MS(t) ((t) * portTICK_PERIOD_MS)
 #define configMAX_PRIORITIES 25
@@ -60,6 +60,16 @@ BaseType_t xSemaphoreGive(SemaphoreHandle_t sem);
 QueueHandle_t xQueueCreate(unsigned len, unsigned item_size);
 BaseType_t xQueueSend(QueueHandle_t q, const void *item, TickType_t wait);
 BaseType_t xQueueReceive(QueueHandle_t q, void *item, TickType_t wait);
+
+// used by the timing stats, which compile but never run here
+typedef struct { uint32_t ulRunTimeCounter; } TaskStatus_t;
+typedef enum { eReady = 1 } eTaskState;
+typedef int portMUX_TYPE;
+#define portMUX_INITIALIZER_UNLOCKED 0
+#define portENTER_CRITICAL(mux) ((void)(mux))
+#define portEXIT_CRITICAL(mux) ((void)(mux))
+TaskHandle_t xTaskGetIdleTaskHandleForCore(BaseType_t core);
+void vTaskGetInfo(TaskHandle_t task, TaskStatus_t *status, BaseType_t stack, eTaskState state);
 
 // --- LED strip ---
 typedef void *led_strip_handle_t;

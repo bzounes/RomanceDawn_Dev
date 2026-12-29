@@ -48,7 +48,8 @@ static void deliver_sample(void)
         DecodeGesture(engine.gest, name, sizeof(name));
         printf("%" PRId64 " %s\n", next.t, name);
     }
-    xQueueSend(angleQueue, &engine, 0);
+    mpu_msg_t msg = {*engine.tpos, *engine.current_frame};
+    xQueueSend(angleQueue, &msg, 0);
     xQueueSend(eventQueue, &engine.gest, 0);
     read_sample();
 }
@@ -72,8 +73,8 @@ int main(int argc, char **argv)
     {
         rng = 1;
     }
-    angleQueue = xQueueCreate(5, sizeof(gesture_engine_t));
-    eventQueue = xQueueCreate(5, sizeof(gesture_event_t));
+    angleQueue = xQueueCreate(QUEUE_SIZE, sizeof(mpu_msg_t));
+    eventQueue = xQueueCreate(QUEUE_SIZE, sizeof(gesture_event_t));
     if (init_gesture_engine(&engine) != GESTURE_OK)
     {
         fail("gesture engine failed to start");
@@ -211,6 +212,8 @@ int ble_att_mtu(uint16_t c) { return 0; }
 struct os_mbuf *ble_hs_mbuf_from_flat(const void *data, uint16_t len) { return NULL; }
 int ble_gatts_notify_custom(uint16_t c, uint16_t handle, struct os_mbuf *om) { return 0; }
 void vTaskDelete(TaskHandle_t task) {}
+TaskHandle_t xTaskGetIdleTaskHandleForCore(BaseType_t core) { return NULL; }
+void vTaskGetInfo(TaskHandle_t task, TaskStatus_t *status, BaseType_t stack, eTaskState state) { *status = (TaskStatus_t){0}; }
 esp_err_t i2c_master_init(i2c_master_bus_handle_t *bus) { return ESP_OK; }
 esp_err_t i2c_dev_init(i2c_master_bus_handle_t *bus, i2c_master_dev_handle_t *dev, uint16_t addr) { return ESP_OK; }
 esp_err_t i2c_master_bus_reset(i2c_master_bus_handle_t bus) { return ESP_OK; }
