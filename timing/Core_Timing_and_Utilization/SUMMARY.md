@@ -3,7 +3,7 @@
 **Recommendation: MPU task at 200 Hz (5 ms), LED task at 66.7 Hz (15 ms).**
 Every pattern met its deadlines while still, twisted and tapped, with no missed releases. The LED task always had at least 9.1 ms to spare, core 1 load stayed below 31%, and sum(C/T) stayed below 64%.
 
-LogPose got slower after running for several minutes, reaching 90% sum(C/T) but still meeting its deadlines. A fix is in place and needs a long run on the device to confirm it (see below).
+LogPose used to get slower after running for several minutes. That is fixed and verified on the device (see below).
 
 Source: 7 patterns, each still / twist / taps, at both LED rates. About 520 one-second windows at 50 Hz and 575 at 66.7 Hz.
 These traces were taken after the LED task was changed to draw each pattern once per frame. Earlier traces are in `archive/Attempt1`. The `LED_67Hz` folder is the 15 ms period.
@@ -46,24 +46,42 @@ Load and worst LED completion are listed as still / twist / taps. Load is measur
 LogPose got slower the longer it ran: about 9 ms per frame in the 50 Hz traces, but 4.3-5.4 ms in the 66.7 Hz ones.
 A longer LogPose run at 66.7 Hz (about 20 one-second windows, 10 minutes after boot) showed the same slowdown:
 
-| LogPose at 66.7 Hz | Traces above | After running longer |
-|---|---|---|
-| Mean LED completion | 4.3-5.4 ms | ~9.0 ms |
-| Worst LED completion (15 ms deadline) | 5.75 ms | 9.62 ms, 64% |
-| Core 1 load | 25-31% | ~51% |
-| Mean / max sum(C/T) | 55% / 62% | 82% / 90% |
-| Missed releases | 0 | 0 |
+| LogPose at 66.7 Hz | Traces above | Long run, before the fix | Long run, after the fix |
+|---|---|---|---|
+| Time since boot | - | ~10.5 min | ~14.5 min |
+| Mean LED completion | 4.3-5.4 ms | ~9.0 ms | ~5.1 ms |
+| Worst LED completion (15 ms deadline) | 5.75 ms | 9.62 ms, 64% | 5.32 ms, 35% |
+| Core 1 load | 25-31% | ~51% | 28% |
+| Mean / max sum(C/T) | 55% / 62% | 82% / 90% | 55% / 59% |
+| Missed releases | 0 | 0 | 0 |
 
-- **It still met every deadline**, but went over the 78% limit.
-- **Likely cause:** the pattern's clock never reset, and `sinf()` gets much slower for inputs above about 201. The wave effect calls it twice per LED.
+- **Before the fix it still met every deadline**, but went over the 78% limit.
+- **Cause:** the pattern's clock never reset, and `sinf()` gets much slower for inputs above about 201. The wave effect calls it twice per LED.
 - **Fix:** the clock now wraps, so the largest input is about 116 however long it runs. In a 10 minute simulation the slow inputs went from 2.8 million to 0, and the colors match an exact clock to within 2 steps out of 255.
-- **Still to do:** repeat the long run on the device. LED completion should stay under about 6 ms.
+- **Verified:** the long run after the fix stayed under the 6 ms target.
 
 ## Is it schedulable?
 
 - **Strict 78% limit:** both rates pass in every trace, on the mean and the max. Only the LogPose slowdown at 66.7 Hz, before its fix, went over.
 - **Actual limit:** 100%, because the periods divide evenly (5 into 15 or 20 ms) and faster tasks have higher priority. 78% is the general bound for three tasks with any periods.
 - **sum(C/T) overstates CPU use.** C is release-to-completion time, so it includes I2C and LED transfer waits, and LED time also includes MPU interruptions.
+
+## Worst-case deadline check (MPU 200 Hz, LED 66.7 Hz)
+
+This response-time analysis assumes every task takes its longest measured time at once, with all tasks released together.
+
+| Task (highest priority first) | Longest time used | Period = deadline | Worst-case response |
+|---|---|---|---|
+| Scheduler | 0.05 ms (budget, not measured) | 5 ms | 0.05 ms |
+| MPU | 1.63 ms (longest in any trace, including `archive`) | 5 ms | 1.68 ms |
+| LED | 5.87 ms | 15 ms | **9.23 ms** |
+
+LED response: 5.87 + 2 x (1.63 + 0.05) = 9.23 ms, because the MPU and scheduler run twice in that time.
+
+- **Conservative:** the longest times already include hardware waits, and the LED time already includes MPU interruptions, so those are counted twice.
+- **Margin:** every time could grow by 37%, or the LED time alone to 9.9 ms, and all deadlines would still be met.
+- **What it depends on:** the longest times are measured, not guaranteed. New patterns or features need to be measured again.
+- **Known exception:** if the sensor stops answering, an I2C transfer can wait up to 50 ms and a restart waits 500 ms, so the MPU task will miss releases. The LED task keeps running.
 
 ## Why 66.7 Hz over 50 Hz
 
