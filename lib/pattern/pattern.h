@@ -18,7 +18,8 @@
 #include "snow.h"
 #include "sparkle.h"
 #include "full.h"
-#define PATTERN_COUNT 7
+#include "led_mapping.h"
+#define PATTERN_COUNT 8
 
 pattern_t *BuildFullPattern(void);
 pattern_t *BuildFire(void);
@@ -27,6 +28,7 @@ pattern_t *BuildSnowGlobe(void);
 pattern_t *BuildSparkle(void);
 pattern_t *BuildSolarCycle(void);
 pattern_t *BuildLogPose(void);
+pattern_t *BuildLMap(void);
 pattern_t **BuildAllPatterns(void);
 
 #endif 
