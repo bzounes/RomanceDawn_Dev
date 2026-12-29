@@ -7,7 +7,8 @@
 #include "solar.h"
 #include <math.h>
 
-#define JMP_THRESH 0.1 // To calm down jitter of the object when moving
+#define APEX_MARGIN 0.05f // new LED must be this much closer to up before switching
+#define APEX_NONE 255
 
 void SolarInit(solar_param_t *params)
 {
@@ -24,7 +25,7 @@ void SolarInit(solar_param_t *params)
     params->up = (vec3){0, 0, 1};
     params->sdx = calc_closest((vec3){0, 0, 1});
     params->mdx = calc_closest((vec3){0, 0, -1});
-    params->apex = 0;;
+    params->apex = APEX_NONE;
 }
 void SolarAdjustTempo(solar_param_t *params, float rot)
 {
@@ -46,17 +47,17 @@ void SolarCalcApex(solar_param_t *params, gesture_frame_t *frame)
         }
     }
     //update apex
-    if (apex != params->apex)
+    if (params->apex != APEX_NONE)
     {
         //check if distance between is greater than the threshold
-        float dist = calc_grav_distance(LED_GRAVITY[apex][0], LED_GRAVITY[apex][1], LED_GRAVITY[apex][2], params->apex);
-        if (dist > JMP_THRESH)
+        float adist = calc_grav_distance(frame->g[0], frame->g[1], frame->g[2], params->apex);
+        if (adist - dist < APEX_MARGIN)
         {
-            params->apex = apex;
-            params->up = (vec3){LED_GRAVITY[apex][0], LED_GRAVITY[apex][1], LED_GRAVITY[apex][2]};
+            return;
         }
     }
-    //params->up = (vec3){LED_GRAVITY[apex][0], LED_GRAVITY[apex][1], LED_GRAVITY[apex][2]};
+    params->apex = apex;
+    params->up = (vec3){LED_GRAVITY[apex][0], LED_GRAVITY[apex][1], LED_GRAVITY[apex][2]};
 }
 
 float SolarCalcAngle(solar_param_t *params)
