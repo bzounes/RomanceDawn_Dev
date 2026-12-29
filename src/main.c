@@ -23,7 +23,7 @@
 #include "grav_map.h"
 #include "esp_random.h"
 
-#define SCHED_INTV 5 // wake every 1ms for 1000 hz
+#define SCHED_INTV 5 // wake every 5ms for 1000 hz
 #define LED_REF 4 // release every 20 ms for 50 hz
 #define MPU_REF 1 // release every 5 ms for 200 hz
 #define PKT_SIZE 4
@@ -49,6 +49,57 @@ static RGB tmp_flash = {255,255,0};
 static RGB pal_flash = {0,255,255};
 static RGB lck_flash = {255,0,0};
 static RGB ulk_flash = {0,255,0};
+
+// For timing stats tracing
+typedef struct { uint32_t n, max; uint64_t sum; } stat_t;
+static stat_t st_mpu_start, st_mpu_done, st_led_start, st_led_done;
+static volatile uint32_t mpu_rel, led_rel;   // release times, us
+static volatile uint32_t mpu_miss, led_miss, q_full, read_err;
+static portMUX_TYPE st_mux = portMUX_INITIALIZER_UNLOCKED;
+
+static void StatsTask(void *arg)
+{
+    stat_t *src[4] = {&st_mpu_start, &st_mpu_done, &st_led_start, &st_led_done};
+    const char *name[4] = {"MPU start", "MPU done", "LED start", "LED done"};
+    TaskStatus_t ts;
+    uint32_t idle0 = 0;
+    int64_t t0 = 0;
+    while (true)
+    {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        vTaskGetInfo(xTaskGetIdleTaskHandleForCore(1), &ts, pdFALSE, eReady);
+        int64_t t = esp_timer_get_time();
+        uint32_t idle = (uint32_t)ts.ulRunTimeCounter - idle0;
+        uint32_t mpu_max = src[1]->max;
+        uint32_t led_max = src[3]->max;
+        uint32_t mpu_mean = src[1]->sum/src[1]->n;
+        uint32_t led_mean = src[3]->sum/src[3]->n;
+        float max_util = (float)mpu_max/(float)(SCHED_INTV * MPU_REF * 1000.0) + (float)led_max/(float)(SCHED_INTV * LED_REF * 1000.0);
+        float mean_util = (float)mpu_mean/(float)(SCHED_INTV * MPU_REF * 1000.0) + (float)led_mean/(float)(SCHED_INTV * LED_REF * 1000.0);
+        if (t0) ESP_LOGI("STATS", "core 1 load %.1f%% max utilization %.2f%  mean utilization %.2f%", 100.0f - 100.0f * idle / (float)(t - t0), max_util * 100.0f, mean_util * 100.0f);
+        idle0 = (uint32_t)ts.ulRunTimeCounter;
+        t0 = t;
+        for (int k = 0; k < 4; k++)
+        {
+            portENTER_CRITICAL(&st_mux);
+            stat_t s = *src[k];
+            *src[k] = (stat_t){0};
+            portEXIT_CRITICAL(&st_mux);
+            ESP_LOGI("STATS", "%s n=%lu mean=%lu max=%lu", name[k], (unsigned long)s.n,
+                     (unsigned long)(s.n ? s.sum / s.n : 0), (unsigned long)s.max);
+        }
+        ESP_LOGI("STATS", "miss mpu=%lu led=%lu qfull=%lu readerr=%lu", (unsigned long)mpu_miss,
+                 (unsigned long)led_miss, (unsigned long)q_full, (unsigned long)read_err);
+    }
+}
+
+static void StatAdd(stat_t *s, uint32_t v)
+{
+    portENTER_CRITICAL(&st_mux);
+    s->n++; s->sum += v;
+    if (v > s->max) s->max = v;
+    portEXIT_CRITICAL(&st_mux);
+}
 
 typedef struct __attribute__((__packed__)) {
     int64_t ts;
@@ -150,6 +201,8 @@ void LedTask(void *pvParameters)
     while (true)
      {
         xSemaphoreTake(led_sem, portMAX_DELAY);
+        uint32_t rel = led_rel;
+        StatAdd(&st_led_start, (uint32_t)esp_timer_get_time() - rel);
         //base layer - determine base attributes of the pattern that is running
         //base_start = esp_timer_get_time();
         // drain what is in the queue
@@ -638,6 +691,7 @@ void LedTask(void *pvParameters)
         // reset queue flags
         data = (gesture_pos_tracker_t){.active = false, .direction = false, .pos = 0.0, .update_thresh = 0.0, .rot = (gesture_rotation_t){0}};
         angleReady = false;
+        StatAdd(&st_led_done, (uint32_t)esp_timer_get_time() - rel);
         //struct timeval tv_now;
         //gettimeofday(&tv_now,NULL); 
         //ESP_LOGI("LED Task","Completed LED task at: %lld", TimeUs(&tv_now));
@@ -746,6 +800,8 @@ void MpuTask(void *pvParameters)
     while(true)
     { 
         xSemaphoreTake(mpu_sem, portMAX_DELAY);
+        uint32_t rel = mpu_rel;
+        StatAdd(&st_mpu_start, (uint32_t)esp_timer_get_time() - rel);
         // Read from device 1
         read_start = esp_timer_get_time();
         ret = ReadSensor(mpu6050, &acce, &racce, &gyro, &rgyro);
@@ -753,6 +809,7 @@ void MpuTask(void *pvParameters)
         if (ret != ESP_OK)
         {
             // skip this sample, and restart the sensor if it keeps failing
+            read_err++;
             errors++;
             ESP_LOGW(TAG, "Sensor read failed (%d in a row): %s", errors, esp_err_to_name(ret));
             if (errors >= SENSOR_MAX_ERRORS)
@@ -770,13 +827,15 @@ void MpuTask(void *pvParameters)
         update_engine(&eng, &acce, &gyro, esp_timer_get_time());
         // Send copy of current position struct
         mpu_msg_t msg = {*eng.tpos, *eng.current_frame};
-        if (xQueueSend(angleQueue, &msg, pdMS_TO_TICKS(10)) != pdPASS)
+        if (xQueueSend(angleQueue, &msg, 0) != pdPASS)
         {
             ESP_LOGI(TAG,"Message Queue is Full!");
+            q_full++;
         }
-        if (xQueueSend(eventQueue, &eng.gest, pdMS_TO_TICKS(10)) != pdPASS)
+        if (xQueueSend(eventQueue, &eng.gest, 0) != pdPASS)
         {
             ESP_LOGI(TAG,"Impulse Message Queue is Full!");
+            q_full++;
         }
         if (false)
         {
@@ -807,6 +866,7 @@ void MpuTask(void *pvParameters)
         //struct timeval tv_now;
         //gettimeofday(&tv_now,NULL); 
         //ESP_LOGI("IMU Task","Completed MPU task at: %lld", TimeUs(&tv_now));
+        StatAdd(&st_mpu_done, (uint32_t)esp_timer_get_time() - rel);
     }
 }
 
@@ -827,14 +887,16 @@ void SchedTask(void *pvParameters)
             //release mpu task
             //gettimeofday(&tv_now, NULL);
             //ESP_LOGI("Scheduler","Sched Count: %d Releasing MPU Task at: %lld", count, TimeUs(&tv_now));
-            xSemaphoreGive(mpu_sem);
+            mpu_rel = (uint32_t)esp_timer_get_time();
+            if (xSemaphoreGive(mpu_sem) != pdTRUE) mpu_miss++;
         }
         if (count % (LED_REF) == 0)
         {
             //release LED task
             //gettimeofday(&tv_now, NULL);
             //ESP_LOGI("Scheduler","Sched Count: %d Releasing LED Task at: %lld", count, TimeUs(&tv_now));
-            xSemaphoreGive(led_sem);
+            led_rel = (uint32_t)esp_timer_get_time();
+            if (xSemaphoreGive(led_sem) != pdTRUE) led_miss++;
         }
         count++;
         if (count == 65535)
@@ -890,5 +952,17 @@ void app_main()
         configMAX_PRIORITIES - 1,             // Priority
         &sched_task_hdl,  // Task handle
         1              // Core ID (0 or 1)
+    );
+
+    // For timing stats printing on core 0
+    ESP_LOGI(TAG, "Initalize scheduler");
+    xTaskCreatePinnedToCore(
+        StatsTask,     // Task function
+        "stats",       // Task name
+        2048,          // Stack size in bytes
+        NULL,          // Parameters
+        configMAX_PRIORITIES - 1,             // Priority
+        NULL,  // Task handle
+        0              // Core ID (0 or 1)
     );
 }

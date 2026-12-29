@@ -1,0 +1,267 @@
+I (139448) STATS: core 1 load 50.0% max utilization 90.22%mean utilization 84.58%
+I (139448) STATS: MPU start n=204 mean=41 max=66
+I (139449) STATS: MPU done n=204 mean=1122 max=1297
+I (139453) STATS: LED start n=102 mean=281 max=352
+I (139458) STATS: LED done n=102 mean=6215 max=6428
+I (139462) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (140467) STATS: core 1 load 49.8% max utilization 90.33%mean utilization 84.52%
+I (140468) STATS: MPU start n=204 mean=42 max=66
+I (140468) STATS: MPU done n=204 mean=1121 max=1321
+I (140472) STATS: LED start n=102 mean=281 max=287
+I (140477) STATS: LED done n=101 mean=6212 max=6391
+I (140482) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (141486) STATS: core 1 load 49.8% max utilization 87.34%mean utilization 84.47%
+I (141486) STATS: MPU start n=204 mean=41 max=66
+I (141487) STATS: MPU done n=203 mean=1119 max=1191
+I (141491) STATS: LEDstart n=101 mean=281 max=287
+I (141496) STATS: LED done n=102 mean=6209 max=6352
+I (141500) STATS: miss mpu=107 led=3 qfull=0 eaderr=0
+I (142505) STATS: core 1 load 49.6% max utilization 87.53%mean utilization 84.47%
+I (142505) STATS: MPU start n=203 mean=39 max=65
+I (142506) STATS: MPU done n=204 mean=1118 max=1180
+I (142510) STATS: LED star n=102 mean=281 max=288
+I (14515) STATS: LED done n=102 mean=6211 max=6393
+I (142519) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (143524) STATS: core 1 load 49.7% max utilization 87.32%mean utilization 84.48%
+I (143524) STATS: MPU start n=204 mean=40 max=66
+I (13525) STATS: MPU done n=204 mean=1119 max=1184
+I (143529) STATS: LED start n=102 mean=281 max=288
+I (143534) STATS: LED done n=102 mean=6210 max=6364
+I (143538) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (144543) STATS: core 1 load 49.7% max utilization 87.17%mean utilization 84.44%
+I (144543) STATS: MPU start n=204 mean=41 max=66
+I (144544) STAS: MPU done n=204 mean=1118 max=1181
+I (144548) STATS: LED start n=102 mean=281 max=288
+I (144553 STATS: ED done n=102 mean=6208 max=6355
+I (144557) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (145562) STATS: core 1 load 49.6% max utilization 87.00%mean utilization 84.45%
+I (145563) STATS: MPU start n=204 mean=40 max=65
+I (145563) STATS: MPU dne n=204 mean=1119 max=1214
+I (145567) STATS: LED start n=102 mean=281 max=287
+I (14552) STAT: LED done n=102 mean=6210 max=6495
+I (145576) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (146581) STATS: core 1 load 49.7% max utilization 92.30%mean utilization 84.48%
+I (146581) STATS: MPU start n=204 mean=39 max=66
+I (14682) STATS: MPU dne n=203 mea=1119 max=1349
+I (146586) STATS: LED start n=102 mean=282 max=386
+I (146591) STATS: LED done n=102 mean=6211 max=6532
+I (146595) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (147600) STATS: core 1 load 49.9% max utilization 88.39%mean utilization 84.55%
+I (147600) STATS: MPU start n=203 mean=42 max=66
+I (147601) STATS: MPU dne n=204 mean=1122 max=1228
+I (147605) STATS: LED start n=102 mean=281 max=369
+I (147610) STATS: LED done n=102 mean=6213 max=6396
+I (147614) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (148619) STATS: core 1 load 49.7% max utilization 87.20%mean utilization 84.47%
+I (148619) STATS: MPU start n=204 mean=40 max=66
+I (148620) STATS: MPU done n=204 mean=1119 max=1198
+I (148624) STATS: LED start n=102 mean=281 max=287
+I (148629) STATS: LED done n=102 mean=6210 max=6324
+I (148633) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (149638) STATS: core 1 load 49.7% max utilization 89.84%mean utilization 84.52%
+I (149638) STATS: MPU start n=204 mean=41 max=66
+I (149639) STATS: MPU done n=204 mean=111 max=1273
+I (149643) STATS: ED tart n=102 mean=281 max=350
+I (149648) STATS: LED done n=101 mean=6210 max=6438
+I (149652) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (150657) STATS: core 1 load 49.7% max utilization 89.90%mean utilization 84.51%
+I (150658) STATS: MPU start n=204 mean=40 max=66
+I (150658) STATS: MPU done n=204 mean=1120 max=1280
+I (15062) STATS:LED start n=102 mean=281 max=354
+I (150667) STATS: LED done n=102 mean=6212 max=6430
+I (150671) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (151676) STATS: core 1 load 49.8% max utilization 87.98%mean utilization 84.49%
+I (151676) STATS: MPU start n=204 mean=41 max=66
+I (151677) STATS: MPU done n=203 mean=1119 max=1184
+I (151681) STATS: LED start n=101 mean=281 max=287
+I (151686) STATS: LED done n=102 mean=6211 max=6430
+I (151690) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (152695) STATS: core 1 load 49.6% max utilization 87.10%mean utilization 84.47%
+I (152695) STATS: MPU start n=203 mean=40 max=65
+I (152696) STATS: MPU done n=204 mean=1119 max=1180
+I (152705) STATS: LED done n=102 mean=6209 max=6350
+I (152709) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (153714) STATS: core 1 load 49.7% max utilization 89.32%mean utilization 84.51%
+I (153714) STATS: MPU start n=204 mean=40 max=65
+I (153715) STATS: MPU done n=204 mean=1120 max=1251
+I (153719) STATS: LED start n=102 mean=281 ax=338
+I (153724) STATS: LED done n=102 mean=6211 max=6430
+I (153728) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (154733) STATS: core 1 load 49.7% max utilization 89.25%mean utilization 84.48%
+I (154733) STATS: MPU start n=204 mean=40 max=65
+I (54734) STATS: PU done n=204 mean=1119 max=1260
+I (154738) STATS: LED start n=102 mean=281 max=338
+I 154743) STATS: ED done n=102mean=6211 max=6405
+I (154747) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (155752) STATS: core 1 load 49.7% max utilization 87.07%mean utilization 84.48%
+I (155753) STATS: MPU start n=204 mean=40 max=65
+I (155753) STATS: MPU done n=204 mean=1120 max=1202
+I (155758) STATS: LED start n=102 mean=282 max=384
+I (155762) STATS: LED done n=102 mean=6213 max=6481
+I (155767) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (156772) STATS: core 1 load 49.8% max utilization 88.96%mean utilization 84.52%
+I (156773) STATS: MPU start n=204 mean=41 max=66
+I (16773) STATS: MPU done n=204 mean=1122 max=1247
+I (156777) STATS: LED start n=102 mean=281 max=338
+I (156782) STATS: LED done n=102 mean=6213 max=6530
+I (156787) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (157791) STATS: core 1 load 49.8% max utilization 87.42%mean utilization 84.47%
+I (157791) STATS: MPU start n=204 mean=40 max=66
+I (157792) STATS: MPU done n=203 mean=1119 max=1188
+I (157796) STATS: LED start n=102 mean=281 max=308
+I (157801) STATS: LED done n=102 mean=6211 max=6430
+I (157805) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (158810) STATS: core 1 load 49.8% max utilization 89.42%mean utilization 84.49%
+I (158810) STATS: MPU start n=203 mean=40 max=66
+I (158811) STATS: MPU done n=204mean=1120 max=1289
+I (158815) STATS: LED start n=102 mean=281 max=287
+I (158820) STATS: LED done n=102 mean=6211 max=6364
+I (158824) SATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (159829) STATS: core 1 load 49.8% max utilization 87.52%mean utilization 84.49%
+I (159829) STATS: MPU start n=204 mean=40 max=65
+I (159830) STATS: MPU done n=204 mean=1120 max=1185
+I (159834) STATS: LED start n=102 mean=281 max=301
+I (159839) STATS: LED done n=102 mean=6211 max=6383
+I (19843) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (160848) STATS: core 1 load 49.9% max utilization 86.71%mean utilization 84.47%
+I (160848) STATS: MPU start n=204 mean=42 max=68
+I (160849) STATS: MPU done n=204 mean=1120 max=119
+I (160853) STATS: LD start n=102 mean=281 max=287
+I (160858) STATS: LED done n=102 mean=6209 max=6326
+I (160862) STATS: miss mpu=17 led=3 qfull=0 readerr=0
+I (161867) STATS: core 1 load 49.8% max utilization 87.14%mean utilization 84.45%
+I (161868) STATS: MPU start n=204 mean=41 max=66
+I (161868) STATS: MPU done n=204 mean=1119 max=1279
+I (161872) STATS: LED strt n=102 mean=281 max=288
+I (161877) STATS: LED done n=101 mean=6210 max=6328
+I (16188) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (162886) STATS: core 1 load 49.8% max utilization 87.35%mean utilization 84.48%
+I (162886) STATS: MPU start n=204 mean=40 max=65
+I (162887) STATS: MPU done n=203 mean=1119 max=1184
+I (162891) STATS: LED start n=101 mean=281 max=288
+I (162896) STATS: LED done n=102 mean=6211 max=6367
+I (162900) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (163905) STATS: core 1 load 49.7% max utilization 88.54%mean utilization 84.47%
+I (163905) STATS: MPU start n=203 mean=41 max=65
+I (163906) STATS: MPU done n=204 mean=1119 max=1228
+I (163910) STATS: LED start n=102 mean=281 max=289
+I (163915) STATS: LED done n=102 mean=6209 max=6398
+I (163919) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (164924) STATS: core 1 load 49.7% max utilization 90.03%mean utilization 84.53%
+I (164924) STATS: MPU start n=204 mean=41 max=66
+I (164925) STATS: MPU done n=204 mean=1121 max=1295
+I (164929) STATS: LED start n=102 mean=281 max=287
+I (164934) STAT: LED done n=102 mean=6211 max=6413
+I (164938) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (165943) STATS: core 1 load 49.7% max utilization 88.47%mean utilization 84.48%
+I (165943) STATS: MPU start n=204 mean=41 max=67
+I (16944) STTS: MPU done n=204 mean=1119 max=1211
+I (165948) STATS: LED start n=102 mean=281 max=287
+I (165953) STATS: LED done n=102 mean=6210 max=6425
+I (165957) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (166962) STATS: core 1 load 49.7% max utilization 87.43%mean utilization 84.49%
+I (166963) STATS: MPU start n=204 mean=41 max=65
+I (166963) STATS: MPU done n=204 mean=1121 max=1205
+I (166968) STATS: LED start n=102 mean=281 max=287
+I (166972) STATS: LED one n=102 mean=6213 max=6566
+I (166977) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (167981) STATS: core 1 load 49.9% max utilization 87.35%mean utilization 84.52%
+I (167981) STATS: MPU start n=204 mean=42 max=65
+I (167982) STATS: MPU done n=203 mean=1121 max=1186
+I (167986) STATS: LED start n=102 mean=282 max=384
+I (167991) STATS: LED done n=102 mean=6212 max=6370
+I (167995) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (169000) STATS: core 1 load 49.8% max utilization 87.51%mean utilization 84.49%
+I (169000) STATS: MPU start n=203 mean=40 max=65
+I (169001) STATS: MPU done n=204 mean=119 max=1180
+I (169005) STATS: LED start n=102 mean=281 max=287
+I (169014) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (170019) STATS: core 1 load 51.7% max utilization 91.15%mean utilization 86.38%
+I (170019) STATS: MPU start n=204 mean=38 max=65
+I (170020) STATS: MPU done n=204 mean=1133 max=1258
+I (170024) STATS: LED start n=102 mean=281 max=338
+I (170029) STATS: LED done n=102 mean=6373 max=6599
+I (170033) STATS: iss mpu=107 led=3 qfull=0 readerr=0
+I (171038) STATS: core 1 load 49.7% max utilization 87.48%mean utilization 84.45%
+I (171038) STATS: MPU start n=204 mean=39 max=65
+I (171039) STATS: MPU done n=204 mean=1118 max=1198
+I (171043) STATS: LED start n=102 mean=281 max=287
+I (171048) STATS: LED done n=102 mean=6211 max=6358
+I (171052) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (172057) STATS: core 1 load 49.7% max utilization 87.27%mean utilization 84.45%
+I (172058) STATS: MPU start n=204 mean=40 max=66
+I (172058) STATS: MPU done n=204 mean=1120 max=1280
+I (172062) STATS: LEDstart n=102 men=281 max=287
+I (172067) STATS: LED done n=101 mean=6209 max=6327
+I (172071) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (173076) STATS: core 1 load 49.8% max utilization 87.26%mean utilization 84.48%
+I (173076) STATS: MPU start n=204 mean=41 max=65
+I (173077) STATS: MPU done n=203 mean=1119 max=1184
+I (173081) STATS: LED start n101 mean=281 max=330
+I (173086) STATS: LED done n=102 mean=6210 max=6358
+I (173090) STATS: miss mpu=107 ld=3 qfull= readerr=0
+I (174095) STATS: core 1 load 49.6% max utilization 88.04%mean utilization 84.53%
+I (174095) STATS: MPU start n=203 mean=41 max=69
+I (174096) STATS: MPU done n=204 mean=1121 max=1204
+I (174100) STATS: LED start n=102 mean=281 max=288
+I (174105) STATS: LED done n=102 mean=6211 max=6396
+I (174109) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (175114) STATS: core 1 load 49.8% max utilization 87.10%mean utilization 84.53%
+I (175114) STATS: MPU start n=204 mean=41 max=66
+I (17115) STATS: MPU done n=204 mean=1120 max=1191
+I (175119) STATS: LED start n=102 mean=281 max=353
+I (175124) STATS: LED done n=102 mean=6213 max=6328
+I (175128) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (176133) STATS: core 1 load 51.5% max utilization 90.17%mean utilization 86.29%
+I (176133) STATS: MPU start n=204 mean=38 max=65
+I (176134) STATS: MPU done n=204 mean=1131 max=1208
+I (176138) STATS: LED start n=102 mean=281 max=287
+I (176143) STATS: LED done n=102 mean=6367 max=6601
+I (176147) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (177152) STATS: core 1 load 49.7% max utilization 86.89%mean utilization 84.49%
+I (177153) STATS: MPU start n=204 mean=40 max=65
+I (177153) SATS: MPU dne n=204 mean=1120 max=1201
+I (177157) STATS: LED start n=102 mean=281 max=287
+I (177162) STAS: LEDdone n=02 mean=211 max=6476
+I (177166) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (178171) STATS: core 1 load 49.8% max utilization 89.22%mean utilization 84.50%
+I (178171) STATS: MPU start n=204 mean=40 max=66
+I (17872) STATS: MPU done n=203 mean=1120 max=1250
+I (178176) STATS: LED start n=102 mean=281 max=299
+I (178181) STATS: LED done n=102 man=6212 max=6422
+I (178185) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (179190) STATS: core 1 load 51.8% max utilization 90.52%mean utilization 86.39%
+I (179190) STATS: MPU start n=203 mean=38 max=66
+I (179191) STATS: MPU done n=204 men=1133 max=121
+I (179195) STATS: LED start n=102 mean=281 max=288
+I (179200) STATS: LED done n=102 mean=6373 max=6616
+I (179204) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (180209) STATS: core 1 load 49.8% max utilization 86.81%mean utilization 84.53%
+I (180209) STATS: MPU start n=204 mean=41 max=65
+I (180210) STATS: MPU done n=204 mean=1121 max=1193
+I (180214) STATS: LED start n=102 mean=281 max=288
+I (180219) STATS: LED done n=102 mean=6213 max=6400
+I 180223) STATS: miss mu=107 led=3 qfull=0 readerr=0
+I (181228) STATS: core 1 load 50.5% max utilization 90.38%mean utilization 85.15%
+I (181228) STATS: MPU start n=204 mean=39 max=65
+I (181233) STATS: LEDstart n=102 mean=281 max=313
+I (181238) STATS: LED done n=102 mean=6268 max=6590
+I (81242) STAS: miss mpu=107 led=3 qfull=0 readerr=0
+I (182247) STATS: core 1 load 50.9% max utilization 90.40%mean utilization 85.61%
+I (182248) STATS: MPU start n=204 mean=39 max=66
+I (182248) STATS: MPU done n=204 mean=1127 max=1234
+I (182253) STATS: LED start n=102 mean=281 max=300
+I (182257) STATS: LED done n=101 mean=6307 max=6594
+I (182262) STATS: miss mpu=107 ed=3 qfull=0 readerr=0
+I (183266) STATS: core 1 load 49.9% max utilization 87.72%mean utilization 84.50%
+I (183266) STATS: MPU start n=204 mean=40 max=66
+I (183267) STATS: MPU done n=203 mean=1119 max=1197
+I (183271) STATS: LED sart n=101 mean=281 max=287
+I (183276) STATS: LED done n=102 mean=6212 max=6378
+I (183280) STATS: miss mpu=107 led=3 qfull=0 readerr=0
+I (184285) STATS: core 1 load 49.7% max utilization 88.88%mean utilization 84.49%
+I (184285) STATS: MPU start n=203 mean=39 max=66
+I (184286) STATS: MPU done n=204 mean=1119 max=1274
+I (184290) STATS: LED start n=102 mean=281 ma=287
+I (18295) STATS: LED done n=102 mean=6211 max=6340
+I (184299) STATS: miss mpu=107 led=3 qfull=0 readerr=0
