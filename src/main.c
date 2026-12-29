@@ -35,7 +35,7 @@
 #define TAP_ENABLE 1
 #define SHAKE_ENABLE 0
 // BLE compile time enable for data collection
-#define IMU_STREAM 0
+#define IMU_STREAM 1
 // Timing trace compile time enable
 #define TIMING_ENABLE 0
 // Size of the message queue for sending MPU data to the LED task
