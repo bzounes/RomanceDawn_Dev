@@ -40,7 +40,7 @@
 #define QUEUE_SIZE 5
 static SemaphoreHandle_t mpu_sem, led_sem; 
 
-const char TAG[] = "RENDER_TEST";
+const char TAG[] = "Romance_Dawn_V2";
 
 static RGB clr_flash = {0,0,255};
 static RGB brt_flash = {255,255,255};
