@@ -66,3 +66,4 @@ Calculated, not measured. At 5 V, default brightness (0.15), averaged over the 7
 
 - Twists, shakes and an active BLE connection were not tested at these rates.
 - The serial log dropped some characters. Damaged values were left out.
+- These traces were taken before the LED task was changed to draw each pattern once per frame. Fire, Snow, Solar and LogPose should now be faster, so record them again.
