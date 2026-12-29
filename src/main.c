@@ -24,7 +24,7 @@
 #include "esp_random.h"
 
 #define SCHED_INTV 5 // wake every 5ms for 1000 hz
-#define LED_REF 4 // release every 20 ms for 50 hz
+#define LED_REF 3 // release every 20 ms for 50 hz
 #define MPU_REF 1 // release every 5 ms for 200 hz
 #define PKT_SIZE 4
 #define SENSOR_MAX_ERRORS 5 // failed reads in a row before the sensor is restarted
@@ -855,7 +855,7 @@ TaskHandle_t sched_task_hdl = NULL;
 void SchedTask(void *pvParameters)
 {
     uint16_t count = 1;
-    struct timeval tv_now;
+    //struct timeval tv_now;
     ESP_LOGI("Scheduler", "Starting scheduler");
     xSemaphoreGive(mpu_sem);
     xSemaphoreGive(led_sem);
