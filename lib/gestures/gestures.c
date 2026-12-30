@@ -36,7 +36,13 @@ esp_err_t i2c_dev_init(i2c_master_bus_handle_t *bus_handle, i2c_master_dev_handl
 
 esp_err_t i2c_sensor_mpu6050_config(mpu6050_handle_t mpu)
 {
-    esp_err_t ret = mpu6050_config(mpu, ACCE_FS_8G, GYRO_FS_2000DPS);
+    // wake up first, some sensors ignore settings while asleep
+    esp_err_t ret = mpu6050_wake_up(mpu);
+    if (ESP_OK != ret) {
+        ESP_LOGE(TAG, "Failed to wake MPU6050: %s", esp_err_to_name(ret));
+        return ret;
+    }
+    ret = mpu6050_config(mpu, ACCE_FS_8G, GYRO_FS_2000DPS);
     if (ESP_OK != ret) 
     {
         ESP_LOGE(TAG, "Failed to configure MPU6050: %s", esp_err_to_name(ret));
@@ -48,11 +54,20 @@ esp_err_t i2c_sensor_mpu6050_config(mpu6050_handle_t mpu)
         ESP_LOGE(TAG, "Failed to configure MPU6050 filter: %s", esp_err_to_name(ret));
         return ret;
     }
-    ret = mpu6050_wake_up(mpu);
-    if (ESP_OK != ret) {
-        ESP_LOGE(TAG, "Failed to wake MPU6050: %s", esp_err_to_name(ret));
+    // The sensor can accept the writes and still stay at its +/- 2 g, 250 dps defaults
+    // when it has just powered up. Read the ranges back so the caller tries again
+    float acce_sens, gyro_sens;
+    ret = mpu6050_get_acce_sensitivity(mpu, &acce_sens);
+    if (ESP_OK == ret)
+    {
+        ret = mpu6050_get_gyro_sensitivity(mpu, &gyro_sens);
     }
-    return ret;       
+    if (ESP_OK == ret && (acce_sens != 4096.0f || gyro_sens != 16.4f))
+    {
+        ESP_LOGE(TAG, "MPU6050 did not keep its settings: %.0f LSB/g, %.1f LSB/dps", acce_sens, gyro_sens);
+        ret = ESP_ERR_INVALID_STATE;
+    }
+    return ret;
 }
 
 

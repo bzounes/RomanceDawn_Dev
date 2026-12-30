@@ -5,12 +5,51 @@
 // 12/17/2026
 // Gesture driver and reporter
 #include "gestures_engine.h"
-#include "gestures_impulse.h"
 #include <string.h>
 #include "esp_log.h"
 #include <math.h>
 
 #define US_TO_S 1000000.0f
+
+static void reset_detectors(gesture_detectors_t *d)
+{
+    gesture_motion_reset(&d->motion);
+    gesture_window_reset(&d->window);
+    gesture_tap_reset(&d->tap);
+    gesture_single_tap_reset(&d->single_tap);
+    gesture_double_tap_reset(&d->double_tap);
+    gesture_shake_reset(&d->shake);
+    gesture_twist_reset(&d->twist);
+}
+
+// Runs every detector on the new frame. Returns a tap, double tap or shake when one was
+// recognized. A twist lasts, so it is kept in d->twist instead
+static gesture_event_t run_detectors(gesture_detectors_t *d, const gesture_frame_t *f)
+{
+    gesture_event_t ev = GESTURE_NONE;
+    gesture_motion_update(&d->motion, f);
+    const bool scored = gesture_tap_update(&d->tap, &d->motion, f->ts);
+    if (gesture_window_update(&d->window, &d->motion))
+    {
+        ev = gesture_shake_update(&d->shake, &d->window, f->ts);
+        gesture_twist_update(&d->twist, &d->window);
+    }
+    if (gesture_shake_blocks(&d->shake, f->ts))
+    {
+        gesture_single_tap_reset(&d->single_tap);
+        gesture_twist_reset(&d->twist);
+        return ev;
+    }
+    if (scored)
+    {
+        ev = gesture_double_tap_update(&d->double_tap, &d->single_tap, &d->tap);
+    }
+    if (ev == GESTURE_NONE)
+    {
+        ev = gesture_single_tap_update(&d->single_tap, &d->tap, f->ts);
+    }
+    return ev;
+}
 
 gesture_engine_error_t init_gesture_engine(gesture_engine_t *eng)
 {
@@ -30,18 +69,19 @@ gesture_engine_error_t init_gesture_engine(gesture_engine_t *eng)
     {
         return GESTURE_ALLOC;
     }
-    gesture_impulse_t *imp = gesture_impulse_init();
-    if (imp == NULL)
+    gesture_detectors_t *det = malloc(sizeof(gesture_detectors_t));
+    if (det == NULL)
     {
         return GESTURE_ALLOC;
     }
+    reset_detectors(det);
     gesture_pos_init(tpos, DEFAULT_POS_THRESH);
     gesture_pos_reset(tpos);
     eng->tpos = tpos;
     eng->gest = GESTURE_NONE;
     eng->prev_frame = prev;
     eng->current_frame = curr;
-    eng->imp = imp;
+    eng->det = det;
     return GESTURE_OK;
 }
 
@@ -59,13 +99,16 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     {
         eng->current_frame->n = 0;
         eng->current_frame->dt = 0;
-        // nothing to compare the first frame to, so its jerk is zero
-        memcpy(eng->prev_frame->acce, eng->current_frame->acce, sizeof(eng->prev_frame->acce));
     }
     eng->current_frame->ts = t;
     // convert from struct to a more useable format
     convert_acc_to_arr(acce, eng->current_frame->acce);
     convert_gyr_to_arr(gyro, eng->current_frame->gyro);
+    if (eng->current_frame->n == 0)
+    {
+        // nothing to compare the first frame to, so its jerk is zero
+        memcpy(eng->prev_frame->acce, eng->current_frame->acce, sizeof(eng->prev_frame->acce));
+    }
     // calculate jerk from accelerometer data
     for (uint8_t j = 0; j < 3; j++)
     {
@@ -80,35 +123,11 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     unit3(eng->current_frame->g);
 
     // at this point new data has been intaken. Determine if geterure is detected
-    const gesture_rotation_t rot = calc_twist(eng->current_frame);
+    const gesture_event_t ev = run_detectors(eng->det, eng->current_frame);
+    const gesture_rotation_t rot = gesture_twist_rotation(&eng->det->twist, &eng->det->motion, eng->current_frame->dt);
     gesture_pos_update(eng->tpos, &rot);
-
-
-    // Report detected gesture for twist
-    if (eng->tpos->active)
-    {
-        if (eng->tpos->direction)
-        {
-            eng->gest = GESTURE_TWIST_CW;
-        }
-        else
-        {
-            eng->gest = GESTURE_TWIST_CCW;
-        }
-    }
-    else
-    {
-        eng->gest = GESTURE_NONE;
-    }
-    // Check if any impulses have been reported - override twist
-    gesture_event_t imp_ev = gesture_impulse_update(eng->imp, eng->current_frame);
-    if (imp_ev != GESTURE_NONE)
-    {
-        eng->gest = imp_ev;
-        char buff[20];
-        DecodeGesture(imp_ev, buff, sizeof(buff));
-        //ESP_LOGI("ENGINE", "REPORTING %s", buff);
-    }
+    // taps and shakes override the twist
+    eng->gest = (ev != GESTURE_NONE) ? ev : eng->det->twist.dir;
 
     return GESTURE_OK;
 }
@@ -118,7 +137,7 @@ void restart_gesture_engine(gesture_engine_t *eng)
     eng->current_frame->n = -1;
     eng->gest = GESTURE_NONE;
     gesture_pos_reset(eng->tpos);
-    gesture_impulse_reset(eng->imp);
+    reset_detectors(eng->det);
 }
 
 void shutdown_engine(gesture_engine_t *eng)
@@ -126,9 +145,9 @@ void shutdown_engine(gesture_engine_t *eng)
     free(eng->tpos);
     free(eng->prev_frame);
     free(eng->current_frame);
-    free(eng->imp);
+    free(eng->det);
     eng->tpos = NULL;
     eng->prev_frame = NULL;
     eng->current_frame = NULL;
-    eng->imp = NULL;
+    eng->det = NULL;
 }

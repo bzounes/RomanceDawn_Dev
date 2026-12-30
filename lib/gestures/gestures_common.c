@@ -70,8 +70,8 @@ void gesture_pos_update(gesture_pos_tracker_t *pos, const gesture_rotation_t *ro
             newAngle += 360.f;
         }
         pos->pos = newAngle;
-        // determine direction for reporting
-        if (rot->w > 0)
+        // determine direction for reporting. Counter-clockwise from above is positive
+        if (rot->w < 0)
         {
             pos -> direction = true;
         }

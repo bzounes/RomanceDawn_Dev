@@ -3,7 +3,7 @@
 
     python sim/simulate.py --list
     python sim/simulate.py log_pose --motion "still 3, yaw 360 4, still 3" --open
-    python sim/simulate.py fire --motion client/data/Rotating_X/Rotating_X_1.csv
+    python sim/simulate.py fire --motion data/Active/Free_Rotate/Free_Rotate_1.csv
 
 Needs a C compiler (gcc or clang). No Python packages. See sim/README.md.
 """
@@ -35,8 +35,7 @@ driver/i2c_master.h driver/i2c_slave.h driver/gpio.h""".split()
 SKIP_DIRS = {"ble", "espressif__mpu6050"}
 SKIP_FILES = {"gestures.c"}
 
-# Measured from client/data/Stationary_*
-GYRO_BIAS = (-1.3, 0.6, -0.5)  # deg/s
+# Measured from resting recordings
 GYRO_NOISE = 0.1
 ACCE_NOISE = 0.004  # g
 
@@ -111,6 +110,9 @@ def nlerp(a, b, t):
 # --- motion. Both sources return samples [(t_us, acce, gyro)], quats and expected gestures ---
 
 UP = (0.0, 0.0, 1.0)
+# a tap also turns the globe a little: median gyro of data/Active/Single_Tap, per 5 ms.
+# Without it the detector takes the spike for a knock on the table
+TAP_KICK = (17, 95, 40, 19, 31, 38, 22, 16, 13, 11, 9, 5)
 AXES = {"yaw": (0.0, 0.0, 1.0), "pitch": (1.0, 0.0, 0.0), "roll": (0.0, 1.0, 0.0)}
 
 
@@ -144,9 +146,16 @@ def parse_steps(text):
     return steps
 
 
+def sensor_offsets():
+    """Offsets of the real sensor, which the firmware corrects for: accel bias, accel scale, gyro bias."""
+    text = (ROOT / "lib/gestures/gestures_params.h").read_text()
+    get = lambda key: tuple(float(re.search(rf"GP_CAL_{key}_{k}\s+\(?(-?[\d.]+)f", text)[1]) for k in "XYZ")
+    return get("ACC_BIAS"), get("ACC_SCALE"), get("GYR_BIAS")
+
+
 def scripted_motion(text, dt, up, ideal, rng):
     q = qbetween(up, UP)
-    bias = (0, 0, 0) if ideal else GYRO_BIAS
+    acc_bias, acc_scale, gyr_bias = sensor_offsets()
     gn, an = (0, 0) if ideal else (GYRO_NOISE, ACCE_NOISE)
     samples, quats, expected = [], [], []
     n = 0
@@ -158,22 +167,25 @@ def scripted_motion(text, dt, up, ideal, rng):
         for i in range(1, count + 1):
             omega = (0.0, 0.0, 0.0)
             push = [0.0, 0.0, 0.0]  # hand acceleration, room axes (g)
+            kick = 0.0  # rotation from a tap (dps), too short to change how the globe is held
             if name in AXES:
                 u = i / count
                 angle = deg * u * u * (3 - 2 * u)  # ease in and out
                 omega = tuple(a * (angle - last) / dt for a in AXES[name])
                 q, last = qmul(qaxis(AXES[name], angle), start), angle
             elif name == "shake":
-                push[0] = 4.0 * math.sin(2 * math.pi * 5 * i * dt)  # like client/data/Shake
+                push[0] = 4.0 * math.sin(2 * math.pi * 5 * i * dt)  # like data/Archive/data_33Hz/Shake
             elif name in ("tap", "doubletap"):
                 hits = [round(0.1 / dt)] + ([round(0.34 / dt)] if name == "doubletap" else [])
                 for hit in hits:
-                    push[0] += {0: 1.3, 1: -0.3}.get(i - hit, 0.0)
+                    push[0] += {0: 2.0, 1: -1.5, 2: 0.5}.get(i - hit, 0.0)
+                    if 0 <= i - hit < len(TAP_KICK):
+                        kick += TAP_KICK[i - hit]
             back = qconj(q)
             acce = qrot(back, (push[0], push[1], 1.0 + push[2]))
-            gyro = qrot(back, omega)
-            samples.append((round(n * dt * 1e6), tuple(a + rng.gauss(0, an) for a in acce),
-                            tuple(g + b + rng.gauss(0, gn) for g, b in zip(gyro, bias))))
+            gyro = qrot(back, (omega[0], omega[1] + kick, omega[2]))
+            samples.append((round(n * dt * 1e6), tuple(a / k + b + rng.gauss(0, an) for a, k, b in zip(acce, acc_scale, acc_bias)),
+                            tuple(g + b + rng.gauss(0, gn) for g, b in zip(gyro, gyr_bias))))
             quats.append(q)
             n += 1
     return samples, quats, expected
@@ -300,7 +312,7 @@ def main():
     ap.add_argument("--motion", default="still 2, yaw 180 3, pitch 60 2, still 1, pitch -60 2, still 2",
                     help="steps like 'still 2, yaw 360 4, tap', or a recording (.csv)")
     ap.add_argument("--up", default="0,0,1", help="globe axis facing up at the start of a scripted motion")
-    ap.add_argument("--ideal", action="store_true", help="scripted motion without sensor noise and gyro bias")
+    ap.add_argument("--ideal", action="store_true", help="scripted motion without sensor noise")
     ap.add_argument("--seed", type=int, default=1, help="random seed, same seed gives the same run")
     ap.add_argument("--out", type=Path, help="output page (default sim/out/PATTERN.html)")
     ap.add_argument("--open", action="store_true", help="open the page in the browser")
