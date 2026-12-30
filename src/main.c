@@ -861,11 +861,6 @@ void MpuTask(void *pvParameters)
 #if TIMING_ENABLE
         StatAdd(&st_mpu_done, (uint32_t)esp_timer_get_time() - rel);
 #endif
-        ESP_LOGI(TAG, "%lld, %d, %d, %d, %d, %d, %d, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f", read_start,
-                            racce.raw_acce_x, racce.raw_acce_y, racce.raw_acce_z,
-                            rgyro.raw_gyro_x, rgyro.raw_gyro_y, rgyro.raw_gyro_z,
-                            acce.acce_x, acce.acce_y, acce.acce_z,
-                            gyro.gyro_x, gyro.gyro_y, gyro.gyro_z );
     }
 }
 

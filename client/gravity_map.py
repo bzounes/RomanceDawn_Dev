@@ -3,12 +3,13 @@ import numpy as np
 import seaborn
 import os
 
-source = "data"
+source = "data/Active/LED_Map"
+output = "client"
 
 def main():
     #load in the data
     folders = os.listdir(source)
-    sel = [f for f in folders if "Gravity_Map" in f]
+    sel = [f for f in folders if "LED_Map" in f]
     #iterate through datasets
     df_list = []
     counter = 0
@@ -39,7 +40,7 @@ def main():
     az_max = df2.groupby("LED")[["az_mean","az_std"]].apply(lambda x: x.az_mean + 2*x.az_std).reset_index().drop(columns = ["level_1"]).rename(columns = {0:"az_max"})
     az_min = df2.groupby("LED")[["az_mean","az_std"]].apply(lambda x: x.az_mean - 2*x.az_std).reset_index().drop(columns = ["level_1"]).rename(columns = {0:"az_min"})
     df3 = df2.merge(ax_max.merge(ax_min.merge(ay_max.merge(ay_min.merge(az_max.merge(az_min))))))
-    df3.to_csv("gravity_map.csv", index = False)
+    df3.to_csv(os.path.join(output,"LED_map.csv"), index = False)
 
 
 if __name__ == "__main__":
