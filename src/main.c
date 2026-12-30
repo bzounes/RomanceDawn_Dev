@@ -31,11 +31,11 @@
 #define SENSOR_RETRY_MS 500 // wait between restart attempts
 // LED and Gesture enabling
 #define LED_ENABLE 1
-#define TWIST_ENABLE 0
+#define TWIST_ENABLE 1
 #define TAP_ENABLE 1
-#define SHAKE_ENABLE 0
+#define SHAKE_ENABLE 1
 // BLE compile time enable for data collection
-#define IMU_STREAM 1
+#define IMU_STREAM 0
 // Timing trace compile time enable
 #define TIMING_ENABLE 0
 // Size of the message queue for sending MPU data to the LED task
@@ -861,6 +861,11 @@ void MpuTask(void *pvParameters)
 #if TIMING_ENABLE
         StatAdd(&st_mpu_done, (uint32_t)esp_timer_get_time() - rel);
 #endif
+        ESP_LOGI(TAG, "%lld, %d, %d, %d, %d, %d, %d, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f", read_start,
+                            racce.raw_acce_x, racce.raw_acce_y, racce.raw_acce_z,
+                            rgyro.raw_gyro_x, rgyro.raw_gyro_y, rgyro.raw_gyro_z,
+                            acce.acce_x, acce.acce_y, acce.acce_z,
+                            gyro.gyro_x, gyro.gyro_y, gyro.gyro_z );
     }
 }
 
