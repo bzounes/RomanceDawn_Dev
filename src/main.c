@@ -23,8 +23,8 @@
 #include "esp_random.h"
 
 // Sequencer parameters
-#define SCHED_INTV 5 // wake every 5ms for 1000 hz
-#define LED_REF 3 // release every 20 ms for 50 hz
+#define SCHED_INTV 5 // wake every 5ms for 200 hz
+#define LED_REF 3 // release every 15 ms for 66.67 hz
 #define MPU_REF 1 // release every 5 ms for 200 hz
 // Sensor retry parameters
 #define SENSOR_MAX_ERRORS 5 // failed reads in a row before the sensor is restarted
@@ -286,6 +286,9 @@ void LedTask(void *pvParameters)
                             // one full turn is 10 minutes
                             LogPoseAdjustVoyage((log_pose_param_t *)led_state.pat->params, data.rot.angle*(600.0f/360.0f));
                             break;
+                        case PNAME_PULSE:
+                            PulseUpdateBeat((pulse_param_t *)led_state.pat->params, data.rot.angle);
+                            break;
                         default:
                             led_state.tempo += (uint64_t)data.rot.angle*1000;
                             if(led_state.tempo > 10000000)
@@ -313,6 +316,9 @@ void LedTask(void *pvParameters)
                         break;
                     case PNAME_ROTATE:
                         RotateUpdatePalette(led_state.palette, (rotate_param_t *)led_state.pat->params);
+                        break;
+                    case PNAME_PULSE:
+                        PulseUpdatePalette(led_state.palette, (pulse_param_t *)led_state.pat->params);
                         break;
                     default:
                         break;                        
@@ -387,6 +393,7 @@ void LedTask(void *pvParameters)
                         case PNAME_FULL:
                         case PNAME_ROTATE:
                         case PNAME_SPARKLE:
+                        case PNAME_PULSE:
                             led_state.twist_mode = TWIST_PALLETE;
                             break;
                         default:
@@ -395,7 +402,7 @@ void LedTask(void *pvParameters)
                         }
                         break;                   
                     case TWIST_PALLETE:
-                        led_state.twist_mode = (led_state.pat->name == PNAME_ROTATE) ? TWIST_BRIGHTNESS : TWIST_COLOR;
+                        led_state.twist_mode = (led_state.pat->name == PNAME_ROTATE || led_state.pat->name == PNAME_PULSE) ? TWIST_BRIGHTNESS : TWIST_COLOR;
                         //update the active pattern with the new palette
                         switch(led_state.pat->name)
                         {
@@ -407,6 +414,9 @@ void LedTask(void *pvParameters)
                             break;
                         case PNAME_ROTATE:
                             RotateUpdatePalette(led_state.palette, (rotate_param_t *)led_state.pat->params);
+                            break;
+                        case PNAME_PULSE:
+                            PulseUpdatePalette(led_state.palette, (pulse_param_t *)led_state.pat->params);
                             break;
                         default:
                             break;                        
@@ -510,6 +520,22 @@ void LedTask(void *pvParameters)
                     oclr = ScaleBrightness(&oclr, led_state.brightness);
                     ResetLED(strip);
                     led_strip_set_pixel(strip, idx, oclr.r, oclr.g, oclr.b);
+                }
+                else if (led_state.pat->name == PNAME_PULSE)
+                {
+                    pulse_param_t *params = (pulse_param_t *)(led_state.pat->params);
+                    PulseBeat(params, ((float)(SCHED_INTV * LED_REF))/1000.0);
+                    RGB oclr = PulseRenderColor(params);
+                    if (flash.active)
+                    {
+                        oclr = RGBlend(oclr, *flash.clr, k*255);
+                    }
+                    oclr = ScaleBrightness(&oclr, led_state.brightness);
+                    ResetLED(strip);
+                    for(uint8_t idx = 0; idx < MAX_LED; idx++)
+                    {
+                        led_strip_set_pixel(strip, idx, oclr.r, oclr.g, oclr.b);
+                    }
                 }
             }
             else if (led_state.pat->pat_type == PATTERN_GRAVITY)

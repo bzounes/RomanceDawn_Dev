@@ -52,12 +52,28 @@ pattern_t **BuildAllPatterns(void)
     {
         return NULL;
     }
+    pattern_t *pulse = BuildPulse();
+    if (pulse == NULL)
+    {
+        return NULL;
+    }
+#if ENABLE_DEBUG_PATTERN
     pattern_t *lmap = BuildLMap();
     if (lmap == NULL)
     {
         return NULL;
     }
     // assemble array
+    arr[0] = lmap;
+    arr[1] = full;
+    arr[2] = fire;
+    arr[3] = rotate;
+    arr[4] = snow;
+    arr[5] = sparkle;
+    arr[6] = solar;
+    arr[7] = log_pose;
+    arr[8] = pulse;
+#else
     arr[0] = full;
     arr[1] = fire;
     arr[2] = rotate;
@@ -65,6 +81,8 @@ pattern_t **BuildAllPatterns(void)
     arr[4] = sparkle;
     arr[5] = solar;
     arr[6] = log_pose;
+    arr[7] = pulse;
+#endif
     return arr;
 }
 
@@ -398,5 +416,46 @@ pattern_t *BuildLMap(void)
     output->pat_type = PATTERN_DYNAMIC;
     output->params = (void *)params;
     output->name = PNAME_LED_MAP;
+    return output;
+}
+
+pattern_t *BuildPulse(void)
+{
+    uint8_t scene_count = 1;
+    scene_t *pat = malloc(scene_count *sizeof(scene_t));
+    if(pat == NULL)
+    {
+        return NULL;
+    }
+    uint8_t *arr = malloc(MAX_LED * sizeof(uint8_t));
+    if(arr == NULL)
+    {
+        return NULL;
+    }
+    for(uint8_t idx = 0; idx < MAX_LED; idx++)
+    {
+        arr[idx] = idx;
+    }
+    scene_t temp_scene = {arr, MAX_LED};
+    pat[0] = temp_scene;
+    pattern_t *output = malloc(sizeof(pattern_t));
+    if(output == NULL)
+    {
+        return NULL;
+    }
+    pulse_param_t *params = malloc(sizeof(pulse_param_t));
+    if (params == NULL)
+    {
+        return NULL;
+    }
+    PulseInit(params);
+
+    output->disp = true;
+    output->pat = pat;
+    output->pdx = 0;
+    output->pmax = 1;
+    output->pat_type = PATTERN_DYNAMIC;
+    output->params = (void *)params;
+    output->name = PNAME_PULSE;
     return output;
 }

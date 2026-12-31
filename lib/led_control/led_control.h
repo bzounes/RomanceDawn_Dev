@@ -9,7 +9,7 @@
 #include <inttypes.h>
 #include "led_strip.h"
 #define LED_PIN 15
-#define MAX_LED 61
+#define MAX_LED 62
 #define BRIGHTNESS_MIN 0.05f // keeps the globe and its feedback flashes visible
 #define BRIGHTNESS_MAX 0.5f
 // LED Segments definitions
@@ -20,15 +20,15 @@
 #define LED_S3_START 17
 #define LED_S3_END 23
 #define LED_S4_START 24
-#define LED_S4_END 30
-#define LED_S5_START 31
-#define LED_S5_END 38
-#define LED_S6_START 39
-#define LED_S6_END 45
-#define LED_S7_START 46
-#define LED_S7_END 52
-#define LED_S8_START 53
-#define LED_S8_END 59
+#define LED_S4_END 32
+#define LED_S5_START 32
+#define LED_S5_END 40
+#define LED_S6_START 41
+#define LED_S6_END 47
+#define LED_S7_START 48
+#define LED_S7_END 54
+#define LED_S8_START 55
+#define LED_S8_END 61
 
 // data types
 typedef struct 
@@ -86,7 +86,8 @@ typedef enum
     PNAME_ROTATE,
     PNAME_SPARKLE,
     PNAME_LOG_POSE,
-    PNAME_LED_MAP
+    PNAME_LED_MAP,
+    PNAME_PULSE
 } pattern_id_t;
 
 typedef struct 

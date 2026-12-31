@@ -9,7 +9,6 @@
 #include "gestures_twist.h"
 #include "gesture_taps.h"
 #include "gesture_shake.h"
-#include "gestures_impulse.h"
 #include "mpu6050.h"
 
 typedef enum
