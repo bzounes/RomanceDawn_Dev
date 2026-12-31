@@ -38,9 +38,12 @@ static void read_sample(void)
                         &next.g.gyro_x, &next.g.gyro_y, &next.g.gyro_z) == 7;
 }
 
-// one pass of the MpuTask() loop
+// one pass of the MpuTask() loop. The tap detector reads the clock itself, so the clock
+// has to show the time of the sample and not the time of the LED frame that follows
 static void deliver_sample(void)
 {
+    int64_t frame_us = now_us;
+    now_us = start_us + next.t;
     update_engine(&engine, &next.a, &next.g, start_us + next.t);
     if (engine.gest >= GESTURE_SINGLE_TAP)
     {
@@ -51,6 +54,7 @@ static void deliver_sample(void)
     mpu_msg_t msg = {*engine.tpos, *engine.current_frame};
     xQueueSend(angleQueue, &msg, 0);
     xQueueSend(eventQueue, &engine.gest, 0);
+    now_us = frame_us;
     read_sample();
 }
 

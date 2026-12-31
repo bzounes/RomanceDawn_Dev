@@ -9,7 +9,7 @@ You need Python 3 and a C compiler (gcc or clang). There are no Python packages 
 python sim/simulate.py --list
 python sim/simulate.py log_pose --open
 python sim/simulate.py log_pose --motion "still 3, yaw 360 4, tap, still 2" --open
-python sim/simulate.py fire --motion client/data/Rotating_X/Rotating_X_1.csv --open
+python sim/simulate.py fire --motion data/Active/Free_Rotate/Free_Rotate_1.csv --open
 ```
 
 Pages are saved to `sim/out/`. Each is a single file that works offline. Drag to look around,
@@ -17,7 +17,7 @@ press space to pause.
 
 ## Motion
 
-Either a recording from `client/data`, or steps separated by commas:
+Either a recording from `data/Active`, or steps separated by commas:
 
 | Step | Meaning |
 |---|---|
@@ -28,13 +28,16 @@ Either a recording from `client/data`, or steps separated by commas:
 | `shake` | next pattern, unless locked |
 
 Taps and shakes go through the real gesture detector. The script prints what was detected and
-warns when a scripted gesture was missed. The detector ignores the first 0.3 seconds, so start
-with a `still`.
+warns when a scripted gesture was missed. Start with a `still` so the detector can settle.
 
-Example: a one minute Log Pose voyage. Two double taps reach tempo mode, then a twist shortens it:
+A scripted tap is a copy of one real tap that the firmware detects well, and a scripted shake is a
+hard one. Your own taps vary, so use the recordings to judge how reliable the detector is.
+
+Example: speed up Pulse. It starts in brightness mode, one double tap reaches tempo mode, then a
+twist raises the beat from 60 to 150 per minute:
 
 ```
-python sim/simulate.py log_pose --motion "still 1, doubletap, doubletap, yaw -360 4, still 120" --open
+python sim/simulate.py pulse --motion "still 2, doubletap, yaw 90 1, still 5" --open
 ```
 
 ## Options
@@ -47,7 +50,7 @@ python sim/simulate.py log_pose --motion "still 1, doubletap, doubletap, yaw -36
 
 ## New patterns
 
-Nothing to register: names come from `patt_arr` in `src/main.c`. If a pattern uses an ESP-IDF
+Nothing to register: names come from `BuildAllPatterns()` in `lib/pattern/pattern.c`. If a pattern uses an ESP-IDF
 function the simulator does not know, the build fails and names it. Add the function to
 `esp_stub.h` and `host.c`, or a new header to `STUB_HEADERS` in `simulate.py`.
 
@@ -57,6 +60,11 @@ Out of bounds reads and similar mistakes are reported as `runtime error` with th
 
 - Colors are an estimate of how LEDs look through a diffuser. Judge final colors on the globe.
 - It does not measure speed, so a pattern can run here and still be too slow for the ESP32.
-- Recordings replay at their own rate (about 33 Hz) while the globe samples at 200 Hz, so gesture
-  detection can differ. How the globe was held in a recording is estimated from its sensor data.
+- Recordings replay at their own rate. The detector is tuned for 200 Hz, so use `data/Active` and
+  not the 33 Hz recordings in `data/Archive`. How the globe was held in a recording is estimated
+  from its sensor data.
+- `LED_GRAVITY` in `grav_map.h` has 60 positions, but the globe has 62 LEDs. The firmware runs with
+  the table as it is, while the page draws the LEDs where they are on the globe (`ADDED_LEDS` in
+  `simulate.py`), so misplaced lights are visible. Once the table has a row for every LED, the
+  simulator uses it directly.
 - `host.c` copies the short loop in `MpuTask()` that feeds the gesture engine. Update it if that changes.

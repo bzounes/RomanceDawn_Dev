@@ -3,7 +3,7 @@
 
     python sim/simulate.py --list
     python sim/simulate.py log_pose --motion "still 3, yaw 360 4, still 3" --open
-    python sim/simulate.py fire --motion client/data/Rotating_X/Rotating_X_1.csv
+    python sim/simulate.py fire --motion data/Active/Free_Rotate/Free_Rotate_1.csv
 
 Needs a C compiler (gcc or clang). No Python packages. See sim/README.md.
 """
@@ -35,10 +35,22 @@ driver/i2c_master.h driver/i2c_slave.h driver/gpio.h""".split()
 SKIP_DIRS = {"ble", "espressif__mpu6050"}
 SKIP_FILES = {"gestures.c"}
 
-# Measured from client/data/Stationary_*
-GYRO_BIAS = (-1.3, 0.6, -0.5)  # deg/s
-GYRO_NOISE = 0.1
-ACCE_NOISE = 0.004  # g
+# Measured from data/Active/Stationary
+GYRO_BIAS = (-1.48, 0.57, -0.57)  # deg/s
+GYRO_NOISE = 0.065
+ACCE_NOISE = 0.003  # g
+ACCE_LIMIT = 8.0  # g, ACC_SENS in gestures.c
+
+# A real tap in 5 ms steps, from data/Active/Double_Tap_Pilot/Double_Tap_Pilot_14.csv (g)
+TAP_STEP = 0.005
+TAP = ((3.32, -0.10, 5.04), (-0.37, 1.13, -3.09), (1.05, 0.77, -0.21), (0.67, 0.51, 0.44), (0.02, 0.52, -0.75),
+       (0.05, 0.23, 0.17), (-0.02, 0.10, 0.39), (-0.18, 0.01, 0.29), (-0.20, -0.05, 0.12), (-0.10, -0.02, 0.05))
+TAP_GAP = 0.27  # seconds between the taps of a double tap
+
+# grav_map.h was measured on the 60 LED globe. Two LEDs were added later, so on the globe every
+# LED after them sits two places further along the strip. {strip index: position} of the new ones,
+# from data/Active/LED_Map (LED 32 and 33, which count from 1)
+ADDED_LEDS = {31: (0.53, 0.85, -0.02), 32: (0.19, 0.98, -0.02)}
 
 MAX_VIEW_FRAMES = 15000  # longer runs are thinned out to keep the page light
 IMPULSES = {"tap": "SINGLE TAP", "doubletap": "DOUBLE TAP", "shake": "SHAKE"}
@@ -53,19 +65,33 @@ def define(text, name):
     return int(m.group(1))
 
 
-def pattern_names(main_src):
-    """Names in the order a shake steps through them."""
-    #m = re.search(r"\*\s*patt_arr\s*\[[^\]]*\]\s*=\s*\{([^}]*)\}", main_src)
-    m = ["full","fire","rotate","snow","sparkle","solar", "log_pose"]
-    if not m:
-        sys.exit("could not find patt_arr in src/main.c")
-    return [n.strip() for n in m if n.strip()]
+def pattern_names():
+    """Names in the order a shake steps through them, from BuildAllPatterns()."""
+    text = (ROOT / "lib/pattern/pattern.c").read_text(encoding="utf-8")
+    header = (ROOT / "lib/pattern/pattern.h").read_text(encoding="utf-8")
+    m = re.search(r"#if ENABLE_DEBUG_PATTERN(.*?)#else(.*?)#endif", text, re.S)
+    block = m.group(1 if define(header, "ENABLE_DEBUG_PATTERN") else 2) if m else text
+    names = [n for _, n in sorted((int(i), n) for i, n in re.findall(r"\barr\[(\d+)\]\s*=\s*(\w+)\s*;", block))]
+    if not names:
+        sys.exit("could not find the pattern list in BuildAllPatterns(), lib/pattern/pattern.c")
+    return names
 
 
 def led_positions():
+    """Where each LED really is on the globe, which is not always where the firmware thinks it is."""
     src = (ROOT / "lib/pattern/grav_map.h").read_text(encoding="utf-8")
+    count = define((ROOT / "lib/led_control/led_control.h").read_text(encoding="utf-8"), "MAX_LED")
     num = r"\s*(-?[\d.]+)f?\s*"
-    return [unit(tuple(map(float, m))) for m in re.findall(rf"\{{{num},{num},{num}\}}", src)]
+    leds = [tuple(map(float, m)) for m in re.findall(rf"\{{{num},{num},{num}\}}", src)]
+    if len(leds) != count:
+        print(f"WARNING: LED_GRAVITY has {len(leds)} positions for {count} LEDs, so patterns that use "
+              "positions light the wrong LEDs. The page shows the LEDs where they are on the globe")
+        if len(leds) + len(ADDED_LEDS) == count:
+            for idx, pos in sorted(ADDED_LEDS.items()):
+                leds.insert(idx, pos)
+        else:
+            sys.exit("the simulator does not know where the other LEDs are. Update LED_GRAVITY in grav_map.h")
+    return [unit(v) for v in leds]
 
 
 # --- vectors and quaternions (w, x, y, z). A quaternion turns globe axes into room axes ---
@@ -164,15 +190,16 @@ def scripted_motion(text, dt, up, ideal, rng):
                 omega = tuple(a * (angle - last) / dt for a in AXES[name])
                 q, last = qmul(qaxis(AXES[name], angle), start), angle
             elif name == "shake":
-                push[0] = 4.0 * math.sin(2 * math.pi * 5 * i * dt)  # like client/data/Shake
+                push[0] = 6.0 * math.sin(2 * math.pi * 6 * i * dt)  # as violent as data/Active/Twist_Shake_Hard
             elif name in ("tap", "doubletap"):
-                hits = [round(0.1 / dt)] + ([round(0.34 / dt)] if name == "doubletap" else [])
-                for hit in hits:
-                    push[0] += {0: 1.3, 1: -0.3}.get(i - hit, 0.0)
+                for hit in (0.1, 0.1 + TAP_GAP) if name == "doubletap" else (0.1,):
+                    k = math.floor((i * dt - hit) / TAP_STEP + 0.5)
+                    if 0 <= k < len(TAP):
+                        push = list(TAP[k])
             back = qconj(q)
             acce = qrot(back, (push[0], push[1], 1.0 + push[2]))
             gyro = qrot(back, omega)
-            samples.append((round(n * dt * 1e6), tuple(a + rng.gauss(0, an) for a in acce),
+            samples.append((round(n * dt * 1e6), tuple(max(-ACCE_LIMIT, min(ACCE_LIMIT, a + rng.gauss(0, an))) for a in acce),
                             tuple(g + b + rng.gauss(0, gn) for g, b in zip(gyro, bias))))
             quats.append(q)
             n += 1
@@ -293,10 +320,10 @@ def write_page(path, title, motion_label, data, leds, samples, quats, events, fr
 
 def main():
     main_src = MAIN_C.read_text(encoding="utf-8")
-    names = pattern_names(main_src)
+    names = pattern_names()
     ap = argparse.ArgumentParser(description="Simulate a RomanceDawn pattern and view it on a 3D globe.")
     ap.add_argument("pattern", nargs="?", help="pattern name, see --list")
-    ap.add_argument("--list", action="store_true", help="list the patterns in src/main.c")
+    ap.add_argument("--list", action="store_true", help="list the patterns in the firmware")
     ap.add_argument("--motion", default="still 2, yaw 180 3, pitch 60 2, still 1, pitch -60 2, still 2",
                     help="steps like 'still 2, yaw 360 4, tap', or a recording (.csv)")
     ap.add_argument("--up", default="0,0,1", help="globe axis facing up at the start of a scripted motion")
@@ -329,6 +356,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as tmp:
         exe = build(Path(tmp), not args.no_checks)
+        leds = led_positions()
         data, events = run_host(Path(tmp), exe, samples, args.seed, names.index(args.pattern), args.log)
     for t, name in events:
         print(f"{t:8.2f}s  {name}" + ("  (switches pattern unless locked)" if name == "SHAKE" else ""))
@@ -337,7 +365,7 @@ def main():
             print(f"WARNING: the firmware did not detect the {step} at {t0:.2f}s")
 
     out = args.out or SIM / "out" / f"{args.pattern}.html"
-    total = write_page(out, args.pattern, label, data, led_positions(), samples, quats, events,
+    total = write_page(out, args.pattern, label, data, leds, samples, quats, events,
                        tick * define(main_src, "LED_REF"))
     print(f"{total} frames ({samples[-1][0] / 1e6:.1f}s) -> {out}")
     if args.open:
