@@ -40,39 +40,50 @@ gesture_event_t GestureShakeUpdate(gesture_shake_t *s, avg_jerk_t *data, gesture
     switch (s->shake_state)
     {
     case SHAKE_IDLE:
-        if (s->shake_energy > SHAKE_ON)
+        if (s->shake_energy >= SHAKE_ON)
         {
+            ESP_LOGI("Shakes","Shake Rising: %.2f", s->shake_energy);
             s->shake_state = SHAKE_RISING;
             s->shake_t0 = frame->ts;
-        }
-        break;
-    case SHAKE_RISING:
-        if (s->shake_energy < 0.7f * SHAKE_ON)
-        {
-            s->shake_state = SHAKE_IDLE;
-        }
-        else if (frame->ts - s->shake_t0 >= SHAKE_DUR_MIN)
-        {
-            //energy sustained in active shake
-            s->shake_state = SHAKE_ACTIVE;
-            s->shake_hold_until = frame->ts + SHAKE_HOLD;
-        }
-        break;
-    case SHAKE_ACTIVE:
-        if (s->shake_energy < SHAKE_OFF)
-        {
-            s->shake_state = SHAKE_IDLE;
-            if (frame->ts >= s->shake_hold_until)
-            {
-                // shake held long enough to count
-                gest = GESTURE_SHAKE;
-            }
         }
         else
         {
             gest = GESTURE_PENDING;
         }
         break;
+    case SHAKE_RISING:
+        if (s->shake_energy <= SHAKE_OFF)
+        {
+            s->shake_state = SHAKE_IDLE;
+        }
+        else if (frame->ts - s->shake_t0 >= SHAKE_DUR_MIN)
+        {
+            //energy sustained in active shake
+            ESP_LOGI("Shakes","Shake active: %.2f", s->shake_energy);
+            s->shake_state = SHAKE_ACTIVE;
+            s->shake_hold_until = frame->ts + SHAKE_HOLD;
+        }
+        ESP_LOGI("Shakes","Shake still Rising: %.2f", s->shake_energy);
+        break;
+    case SHAKE_ACTIVE:
+        if (s->shake_energy < SHAKE_OFF)
+        {
+            ESP_LOGI("Shakes","Shake confirmed");
+            s->shake_state = SHAKE_RECOVER;
+            gest = GESTURE_SHAKE;
+        }
+        else
+        {
+            gest = GESTURE_PENDING;
+        }
+        break;
+    case SHAKE_RECOVER:
+        if (frame->ts >= s->shake_hold_until) // shake recently occured hold until settled
+        {
+            s->shake_state = SHAKE_IDLE;
+        }
+        gest = GESTURE_PENDING;
+        
     }
     return gest;
 }

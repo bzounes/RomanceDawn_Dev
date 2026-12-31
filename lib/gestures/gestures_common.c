@@ -138,6 +138,9 @@ void DecodeGesture(gesture_event_t gest, char *buff, size_t size)
     case GESTURE_SHAKE:
         snprintf(buff, size, "SHAKE");
         break;
+    case GESTURE_PENDING:
+        snprintf(buff, size, "PENDING");
+        break;       
     default:
         snprintf(buff, size, "UNKNOWN GESTURE");
         break;          

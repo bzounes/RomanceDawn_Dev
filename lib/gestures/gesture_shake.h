@@ -11,14 +11,15 @@
 // tuning parameters
 #define SHAKE_ON 0.80f // energy above this indicates potential shake
 #define SHAKE_OFF 0.30f // energy bellow this indicates end of shake
-#define SHAKE_DUR_MIN 250000 // minimum time energy must stay above the threshold
-#define SHAKE_HOLD 500000 // time for stability until detection is reliable
+#define SHAKE_DUR_MIN 120000 // minimum time energy must stay above the threshold
+#define SHAKE_HOLD 1000000 // time for stability until detection is reliable
 
 typedef enum
 {
     SHAKE_IDLE = 0,
     SHAKE_RISING,   // energy high, waiting for IMP_SHAKE_MIN_US
-    SHAKE_ACTIVE    // shake reported, waiting for energy to drop
+    SHAKE_ACTIVE,    // shake reported, waiting for energy to drop
+    SHAKE_RECOVER   // shake has been reported, wait for settle
 } shake_state_t;
 
 typedef struct 

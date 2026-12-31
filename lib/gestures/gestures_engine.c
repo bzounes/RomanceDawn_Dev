@@ -114,26 +114,27 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     {
         eng->gest = GESTURE_NONE;
     }
+    gesture_event_t ev = GESTURE_NONE;
+    ev = GestureShakeUpdate(eng->shake, eng->data, eng->current_frame);
     // Check if any impulses have been reported - override twist
-    gesture_event_t tap_ev = GestureTapUpdate(eng->tap, eng->data, eng->current_frame);
-    // check if shakes are being detected - override taps
-    //TODO
-    gesture_event_t shake_ev = GestureShakeUpdate(eng->shake, eng->data, eng->current_frame);
-    if (tap_ev != GESTURE_NONE)
+    if (eng->shake->shake_state == SHAKE_IDLE || eng->shake->shake_state == SHAKE_RISING)
     {
-        if(shake_ev == GESTURE_SHAKE) // shake override tap
-        {
-            eng->gest = shake_ev;
-        }
-        else if (shake_ev != GESTURE_PENDING) // don't trust taps if shake pending
-        {
-            eng->gest = tap_ev;
-        }
-        //char buff[20];
-        //DecodeGesture(eng->gest, buff, sizeof(buff));
-        //ESP_LOGI("ENGINE", "REPORTING %s", buff);
+        ev = GestureTapUpdate(eng->tap, eng->data, eng->current_frame);
     }
-
+    else
+    {
+        // clear any counted taps - can't be trusted and don't want to hold
+        GestureTapReset(eng->tap);
+    }
+    // check if shakes are being detected - override taps
+    if (ev != GESTURE_NONE && ev != GESTURE_PENDING)
+    {
+        eng->gest = ev;
+        char buff[20];
+        DecodeGesture(eng->gest, buff, sizeof(buff));
+        ESP_LOGI("ENGINE", "REPORTING %s", buff);
+        
+    }
     return GESTURE_OK;
 }
 
