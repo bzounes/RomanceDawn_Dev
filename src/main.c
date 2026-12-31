@@ -456,6 +456,10 @@ void LedTask(void *pvParameters)
                         RotateUpdatePalette(led_state.palette, (rotate_param_t *)led_state.pat->params);
                         led_state.twist_mode = TWIST_BRIGHTNESS;
                         break;
+                    case PNAME_PULSE:
+                        PulseUpdatePalette(led_state.palette, (pulse_param_t *)led_state.pat->params);
+                        led_state.twist_mode = TWIST_BRIGHTNESS;
+                        break;
                     default:
                         led_state.twist_mode = TWIST_BRIGHTNESS;
                         break;

@@ -59,4 +59,8 @@ RGB PulseRenderColor(pulse_param_t *params)
 void PulseUpdatePalette(palette_t pal, pulse_param_t *params)
 {
     params->pal = pal;
+    if (params->pdx >= pal.size)
+    {
+        params->pdx = 0;
+    }
 }

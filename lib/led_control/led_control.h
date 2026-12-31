@@ -10,7 +10,7 @@
 #include "led_strip.h"
 #define LED_PIN 15
 #define MAX_LED 62
-#define BRIGHTNESS_MIN 0.05f // keeps the globe and its feedback flashes visible
+#define BRIGHTNESS_MIN 0.025f // keeps the globe and its feedback flashes visible
 #define BRIGHTNESS_MAX 0.5f
 // LED Segments definitions
 #define LED_S1_START 0
