@@ -104,38 +104,6 @@ def main():
         spikes["file"] = f
         df_list.append(spikes)
 
-        """
-        count = 0
-        start = 0
-        for s in spike_ranges:
-            #isolate raw trace from df
-            dft = df.iloc[(s[0] - 10):s[1] + 21]
-            #calculate duration
-            dftt = df.iloc[s[0]:s[1]]
-            sdur = dftt["time"].max() - dftt["time"].min()
-            dft["count"] = count
-            #normalize time
-            if count == 0:
-                start = dft["time"].min()
-            dft["time_normal"] = dft["time"] - start
-            #append to array
-            if (sdur >= sdur_min):
-                df_list.append(dft)
-                dur_list.append([count, sdur, f])
-            count+=1
-    #make into one df
-    dfs = pd.concat(df_list).reset_index(drop = True)
-    print(dfs)
-    #print spikes detected per file
-    spikes = dfs.groupby("file").apply(lambda x: len(x["count"].unique()))
-    #plot spikes
-    dfd = pd.DataFrame(dur_list, columns = ["count", "duration", "file"])
-    print(dfd)
-    valid = len(dfd.query("count < @expected_spikes")) - (len(dfd.query("count >= @expected_spikes")))
-    print(f"Valid detection in {valid} of {file_count} ({valid/file_count}) %)")
-    sns.lineplot(data = dfs, x = "time_normal", y="jerk_avg", hue = "file")
-    plt.show()
-    """
     dfout = pd.concat(df_list)
     dfout = dfout.query("min_jrk != -1").query("spike_dur != -1")
     dfout = dfout.reset_index().rename(columns = {"index":"count"})

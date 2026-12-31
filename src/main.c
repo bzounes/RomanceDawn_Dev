@@ -760,6 +760,7 @@ void MpuTask(void *pvParameters)
     i2c_master_dev_handle_t dev_handle;
     mpu6050_handle_t mpu6050 = NULL;
     // Initalize the i2c bus and add the sensor to it
+    ESP_LOGI(TAG,"Initalizing I2C");
     esp_err_t ret = i2c_master_init(&bus_handle);
     if (ret == ESP_OK)
     {
@@ -774,6 +775,7 @@ void MpuTask(void *pvParameters)
     ESP_LOGI(TAG, "I2C initialized successfully");
     // Initalize accelerometer
     mpu6050 = mpu6050_create(&dev_handle, MPU6050_I2C_ADDRESS);
+    ESP_LOGI(TAG,"Starting Sensor");
     StartSensor(bus_handle, mpu6050);
     ESP_LOGI(TAG, "MPU6050 initialized");
     mpu6050_acce_value_t acce;
@@ -785,7 +787,7 @@ void MpuTask(void *pvParameters)
     // timing variables
     int64_t read_start;
     // initialize gesture engine
-    gesture_engine_t eng = {NULL, GESTURE_NONE, NULL, NULL, NULL};
+    gesture_engine_t eng = {NULL, GESTURE_NONE, NULL, NULL, NULL, NULL, NULL};
     if(init_gesture_engine(&eng) != GESTURE_OK)
     {
         while(true)

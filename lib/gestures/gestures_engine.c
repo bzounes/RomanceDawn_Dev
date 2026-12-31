@@ -30,8 +30,18 @@ gesture_engine_error_t init_gesture_engine(gesture_engine_t *eng)
     {
         return GESTURE_ALLOC;
     }
-    gesture_tap_t *tap = InitTapGesture();
+    avg_jerk_t *data = InitalizeRollingAvg();
+    if (data == NULL)
+    {
+        return GESTURE_ALLOC;
+    }
+    gesture_tap_t *tap = InitTapGesture(data);
     if (tap == NULL)
+    {
+        return GESTURE_ALLOC;
+    }
+    gesture_shake_t *shake = InitShakeGesture(data);
+    if (shake == NULL)
     {
         return GESTURE_ALLOC;
     }
@@ -42,6 +52,8 @@ gesture_engine_error_t init_gesture_engine(gesture_engine_t *eng)
     eng->prev_frame = prev;
     eng->current_frame = curr;
     eng->tap = tap;
+    eng->shake = shake;
+    eng->data = data;
     return GESTURE_OK;
 }
 
@@ -78,6 +90,8 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     eng->current_frame->jmag = norm3(eng->current_frame->jerk);
     // calculate gravity unit vector
     unit3(eng->current_frame->g);
+    // update rolling average
+    GestureAddToAvg(eng->data, eng->current_frame->jmag);
 
     // at this point new data has been intaken. Determine if geterure is detected
     const gesture_rotation_t rot = calc_twist(eng->current_frame);
@@ -101,12 +115,22 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
         eng->gest = GESTURE_NONE;
     }
     // Check if any impulses have been reported - override twist
-    gesture_event_t tap_ev = GestureTapUpdate(eng->tap, eng->current_frame);
+    gesture_event_t tap_ev = GestureTapUpdate(eng->tap, eng->data, eng->current_frame);
+    // check if shakes are being detected - override taps
+    //TODO
+    gesture_event_t shake_ev = GestureShakeUpdate(eng->shake, eng->data, eng->current_frame);
     if (tap_ev != GESTURE_NONE)
     {
-        eng->gest = tap_ev;
-        char buff[20];
-        DecodeGesture(tap_ev, buff, sizeof(buff));
+        if(shake_ev == GESTURE_SHAKE) // shake override tap
+        {
+            eng->gest = shake_ev;
+        }
+        else if (shake_ev != GESTURE_PENDING) // don't trust taps if shake pending
+        {
+            eng->gest = tap_ev;
+        }
+        //char buff[20];
+        //DecodeGesture(eng->gest, buff, sizeof(buff));
         //ESP_LOGI("ENGINE", "REPORTING %s", buff);
     }
 

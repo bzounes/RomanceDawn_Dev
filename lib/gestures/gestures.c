@@ -46,6 +46,10 @@ esp_err_t i2c_sensor_mpu6050_config(mpu6050_handle_t mpu)
     // properly set.
     bool sens_set = false;
     float acce, gyro;
+    ret = mpu6050_wake_up(mpu);
+    if (ESP_OK != ret) {
+        ESP_LOGE(TAG, "Failed to wake MPU6050: %s", esp_err_to_name(ret));
+    }
     for (uint8_t t = 0; t < 3; t++)
     { 
         ret = mpu6050_config(mpu, ACC_SENS, GYRO_SENS);
@@ -66,6 +70,7 @@ esp_err_t i2c_sensor_mpu6050_config(mpu6050_handle_t mpu)
             ESP_LOGE(TAG, "Failed to retrive gyro sensitivity: %s", esp_err_to_name(ret));
             return ret;
         }
+        ESP_LOGI(TAG,"ACCE: %.2f GYRO: %.2f", acce, gyro);
         if (verify_acce_sense(acce, ACC_SENS) && verify_gyro_sense(gyro, GYRO_SENS))
         {
             sens_set = true;
@@ -91,11 +96,8 @@ esp_err_t i2c_sensor_mpu6050_config(mpu6050_handle_t mpu)
         ESP_LOGE(TAG, "Failed to configure MPU6050 filter: %s", esp_err_to_name(ret));
         return ret;
     }
-    ret = mpu6050_wake_up(mpu);
-    if (ESP_OK != ret) {
-        ESP_LOGE(TAG, "Failed to wake MPU6050: %s", esp_err_to_name(ret));
-    }
-    return ret;    
+    return ret; 
+
 }
 
 bool verify_acce_sense(float acce, const mpu6050_acce_fs_t exp)

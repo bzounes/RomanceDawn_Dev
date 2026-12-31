@@ -149,3 +149,52 @@ void AddGestRot(gesture_rotation_t *rcv, const gesture_rotation_t src)
     rcv->angle += src.angle;
     rcv->w += src.w;
 }
+
+avg_jerk_t *InitalizeRollingAvg(void)
+{
+    avg_jerk_t *data = malloc(sizeof(avg_jerk_t));
+    if (data == NULL)
+    {
+        return NULL;
+    }   
+    float *vals = malloc(J_WIN*sizeof(float));
+    if (vals == NULL)
+    {
+        return NULL;
+    }
+    data->jrk_vals = vals;
+    data->ready = false;
+    data->jrk_cnt = 0;
+    data->jrk_idx = 0;
+    data->jrk = 0.0;
+    return data;
+}
+
+void GestureAddToAvg(avg_jerk_t *data, float jrk)
+{
+    data->jrk_vals[(data->jrk_idx++)] = jrk;
+    data->jrk_idx = data->jrk_idx % J_WIN;
+    data->jrk = jrk;
+    if (data->jrk_cnt < J_WIN)
+    {
+        data->jrk_cnt++;
+    }
+    else if (!data->ready && data->jrk_cnt >= J_WIN)
+    {
+        data->ready = true;
+    }
+    if (data->ready)
+    {
+        data->jrk_avg = GestureCalcAvg(data->jrk_vals, data->jrk_cnt);
+    }
+}
+
+float GestureCalcAvg(float *arr, uint8_t size)
+{
+    float sum = 0;
+    for (uint8_t idx = 0; idx < size; idx++)
+    {
+        sum += arr[idx];
+    }
+    return sum / (float)size;
+}
