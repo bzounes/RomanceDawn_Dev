@@ -1,11 +1,11 @@
 
 //
-// gestures_engine.h
+// gestures_engine.c
 // Brenden Zounes
 // 12/17/2026
 // Gesture driver and reporter
 #include "gestures_engine.h"
-#include "gestures_impulse.h"
+//#include "gestures_tapulse.h"
 #include <string.h>
 #include "esp_log.h"
 #include <math.h>
@@ -30,8 +30,18 @@ gesture_engine_error_t init_gesture_engine(gesture_engine_t *eng)
     {
         return GESTURE_ALLOC;
     }
-    gesture_impulse_t *imp = gesture_impulse_init();
-    if (imp == NULL)
+    avg_jerk_t *data = InitalizeRollingAvg();
+    if (data == NULL)
+    {
+        return GESTURE_ALLOC;
+    }
+    gesture_tap_t *tap = InitTapGesture(data);
+    if (tap == NULL)
+    {
+        return GESTURE_ALLOC;
+    }
+    gesture_shake_t *shake = InitShakeGesture(data);
+    if (shake == NULL)
     {
         return GESTURE_ALLOC;
     }
@@ -41,7 +51,9 @@ gesture_engine_error_t init_gesture_engine(gesture_engine_t *eng)
     eng->gest = GESTURE_NONE;
     eng->prev_frame = prev;
     eng->current_frame = curr;
-    eng->imp = imp;
+    eng->tap = tap;
+    eng->shake = shake;
+    eng->data = data;
     return GESTURE_OK;
 }
 
@@ -78,6 +90,8 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     eng->current_frame->jmag = norm3(eng->current_frame->jerk);
     // calculate gravity unit vector
     unit3(eng->current_frame->g);
+    // update rolling average
+    GestureAddToAvg(eng->data, eng->current_frame->jmag);
 
     // at this point new data has been intaken. Determine if geterure is detected
     const gesture_rotation_t rot = calc_twist(eng->current_frame);
@@ -100,16 +114,27 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     {
         eng->gest = GESTURE_NONE;
     }
+    gesture_event_t ev = GESTURE_NONE;
+    ev = GestureShakeUpdate(eng->shake, eng->data, eng->current_frame);
     // Check if any impulses have been reported - override twist
-    gesture_event_t imp_ev = gesture_impulse_update(eng->imp, eng->current_frame);
-    if (imp_ev != GESTURE_NONE)
+    if (eng->shake->shake_state == SHAKE_IDLE || eng->shake->shake_state == SHAKE_RISING)
     {
-        eng->gest = imp_ev;
-        char buff[20];
-        DecodeGesture(imp_ev, buff, sizeof(buff));
-        //ESP_LOGI("ENGINE", "REPORTING %s", buff);
+        ev = GestureTapUpdate(eng->tap, eng->data, eng->current_frame);
     }
-
+    else
+    {
+        // clear any counted taps - can't be trusted and don't want to hold
+        GestureTapReset(eng->tap);
+    }
+    // check if shakes are being detected - override taps
+    if (ev != GESTURE_NONE && ev != GESTURE_PENDING)
+    {
+        eng->gest = ev;
+        char buff[20];
+        DecodeGesture(eng->gest, buff, sizeof(buff));
+        ESP_LOGI("ENGINE", "REPORTING %s", buff);
+        
+    }
     return GESTURE_OK;
 }
 
@@ -118,7 +143,7 @@ void restart_gesture_engine(gesture_engine_t *eng)
     eng->current_frame->n = -1;
     eng->gest = GESTURE_NONE;
     gesture_pos_reset(eng->tpos);
-    gesture_impulse_reset(eng->imp);
+    GestureTapReset(eng->tap);
 }
 
 void shutdown_engine(gesture_engine_t *eng)
@@ -126,9 +151,9 @@ void shutdown_engine(gesture_engine_t *eng)
     free(eng->tpos);
     free(eng->prev_frame);
     free(eng->current_frame);
-    free(eng->imp);
+    free(eng->tap);
     eng->tpos = NULL;
     eng->prev_frame = NULL;
     eng->current_frame = NULL;
-    eng->imp = NULL;
+    eng->tap = NULL;
 }

@@ -52,6 +52,11 @@ pattern_t **BuildAllPatterns(void)
     {
         return NULL;
     }
+    pattern_t *lmap = BuildLMap();
+    if (lmap == NULL)
+    {
+        return NULL;
+    }
     // assemble array
     arr[0] = full;
     arr[1] = fire;

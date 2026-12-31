@@ -46,6 +46,7 @@ typedef struct
 esp_err_t i2c_master_init(i2c_master_bus_handle_t *bus_handle);
 esp_err_t i2c_dev_init(i2c_master_bus_handle_t *bus_handle, i2c_master_dev_handle_t *dev_handle, uint16_t addr);
 esp_err_t i2c_sensor_mpu6050_config(mpu6050_handle_t mpu);
-void i2c_sensor_mpu6050_init(i2c_master_dev_handle_t *dev_handle, mpu6050_handle_t *mpu, uint16_t addr);
+bool verify_acce_sense(float acce, const mpu6050_acce_fs_t exp);
+bool verify_gyro_sense(float gyro, const mpu6050_gyro_fs_t exp);
 
 #endif

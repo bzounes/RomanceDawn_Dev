@@ -7,6 +7,8 @@
 #define GESTURE_ENGINE_H
 #include "gestures_common.h"
 #include "gestures_twist.h"
+#include "gesture_taps.h"
+#include "gesture_shake.h"
 #include "gestures_impulse.h"
 #include "mpu6050.h"
 
@@ -23,7 +25,9 @@ typedef struct
     gesture_event_t gest;
     gesture_frame_t *prev_frame;
     gesture_frame_t *current_frame;
-    gesture_impulse_t *imp;
+    gesture_tap_t *tap;
+    gesture_shake_t *shake;
+    avg_jerk_t *data;
 } gesture_engine_t;
 
 // Initialize gesture enginer
