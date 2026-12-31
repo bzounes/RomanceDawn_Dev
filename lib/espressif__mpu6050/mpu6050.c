@@ -31,6 +31,18 @@
 #define MPU6050_WHO_AM_I            0x75u
 #define MPU6050_FLT_CFG             0x1Au
 
+// Measured calibration factors
+#define USE_CAL_VALS 1
+#define AX_OFFSET 141
+#define AY_OFFSET -79
+#define AZ_OFFSET -285
+#define AX_SENS 4074.89f
+#define AY_SENS 4067.764f
+#define AZ_SENS 4173.415f
+#define GX_OFFSET -22
+#define GY_OFFSET 10
+#define GZ_OFFSET -12
+
 const uint8_t MPU6050_DATA_RDY_INT_BIT =      (uint8_t) BIT0;
 const uint8_t MPU6050_I2C_MASTER_INT_BIT =    (uint8_t) BIT3;
 const uint8_t MPU6050_FIFO_OVERFLOW_INT_BIT = (uint8_t) BIT4;
@@ -402,9 +414,18 @@ esp_err_t mpu6050_get_acce(mpu6050_handle_t sensor, mpu6050_acce_value_t *const 
         return ret;
     }
 
-    acce_value->acce_x = raw_acce.raw_acce_x / acce_sensitivity;
-    acce_value->acce_y = raw_acce.raw_acce_y / acce_sensitivity;
-    acce_value->acce_z = raw_acce.raw_acce_z / acce_sensitivity;
+    if (USE_CAL_VALS)
+    {
+        acce_value->acce_x = (raw_acce.raw_acce_x - AX_OFFSET)/ AX_SENS;
+        acce_value->acce_y = (raw_acce.raw_acce_y - AY_OFFSET) / AY_SENS;
+        acce_value->acce_z = (raw_acce.raw_acce_z - AZ_OFFSET)/ AZ_SENS;
+    }
+    else
+    {
+        acce_value->acce_x = raw_acce.raw_acce_x / acce_sens;
+        acce_value->acce_y = raw_acce.raw_acce_y / acce_sens;
+        acce_value->acce_z = raw_acce.raw_acce_z / acce_sens;
+    }
     return ESP_OK;
 }
 
@@ -415,9 +436,18 @@ esp_err_t mpu6050_get_acce_and_raw(mpu6050_handle_t sensor, mpu6050_acce_value_t
     if (ret != ESP_OK) {
         return ret;
     }
-    acce_value->acce_x = raw_acce->raw_acce_x / acce_sens;
-    acce_value->acce_y = raw_acce->raw_acce_y / acce_sens;
-    acce_value->acce_z = raw_acce->raw_acce_z / acce_sens;
+    if (USE_CAL_VALS)
+    {
+        acce_value->acce_x = (raw_acce->raw_acce_x - AX_OFFSET)/ AX_SENS;
+        acce_value->acce_y = (raw_acce->raw_acce_y - AY_OFFSET) / AY_SENS;
+        acce_value->acce_z = (raw_acce->raw_acce_z - AZ_OFFSET)/ AZ_SENS;
+    }
+    else
+    {
+        acce_value->acce_x = raw_acce->raw_acce_x / acce_sens;
+        acce_value->acce_y = raw_acce->raw_acce_y / acce_sens;
+        acce_value->acce_z = raw_acce->raw_acce_z / acce_sens;
+    }
     return ESP_OK;
 }
 
@@ -436,9 +466,18 @@ esp_err_t mpu6050_get_gyro(mpu6050_handle_t sensor, mpu6050_gyro_value_t *const 
         return ret;
     }
 
-    gyro_value->gyro_x = raw_gyro.raw_gyro_x / gyro_sensitivity;
-    gyro_value->gyro_y = raw_gyro.raw_gyro_y / gyro_sensitivity;
-    gyro_value->gyro_z = raw_gyro.raw_gyro_z / gyro_sensitivity;
+    if (USE_CAL_VALS)
+    {
+        gyro_value->gyro_x = (raw_gyro.raw_gyro_x - GX_OFFSET)/ gyro_sens;
+        gyro_value->gyro_y = (raw_gyro.raw_gyro_y - GY_OFFSET)/ gyro_sens;
+        gyro_value->gyro_z = (raw_gyro.raw_gyro_z - GZ_OFFSET)/ gyro_sens;
+    }
+    else
+    {
+        gyro_value->gyro_x = raw_gyro.raw_gyro_x / gyro_sens;
+        gyro_value->gyro_y = raw_gyro.raw_gyro_y / gyro_sens;
+        gyro_value->gyro_z = raw_gyro.raw_gyro_z / gyro_sens;
+    }
     return ESP_OK;
 }
 
@@ -449,10 +488,18 @@ esp_err_t mpu6050_get_gyro_and_raw(mpu6050_handle_t sensor, mpu6050_gyro_value_t
     if (ret != ESP_OK) {
         return ret;
     }
-
-    gyro_value->gyro_x = raw_gyro->raw_gyro_x / gyro_sens;
-    gyro_value->gyro_y = raw_gyro->raw_gyro_y / gyro_sens;
-    gyro_value->gyro_z = raw_gyro->raw_gyro_z / gyro_sens;
+    if (USE_CAL_VALS)
+    {
+        gyro_value->gyro_x = (raw_gyro->raw_gyro_x - GX_OFFSET)/ gyro_sens;
+        gyro_value->gyro_y = (raw_gyro->raw_gyro_y - GY_OFFSET)/ gyro_sens;
+        gyro_value->gyro_z = (raw_gyro->raw_gyro_z - GZ_OFFSET)/ gyro_sens;
+    }
+    else
+    {
+        gyro_value->gyro_x = raw_gyro->raw_gyro_x / gyro_sens;
+        gyro_value->gyro_y = raw_gyro->raw_gyro_y / gyro_sens;
+        gyro_value->gyro_z = raw_gyro->raw_gyro_z / gyro_sens;
+    }
     return ESP_OK;
 }
 
