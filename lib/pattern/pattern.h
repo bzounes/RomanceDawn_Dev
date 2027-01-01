@@ -6,7 +6,7 @@
 #ifndef PATTERN_H
 #define PATTERN_H
 
-#define ENABLE_DEBUG_PATTERN 1
+#define ENABLE_DEBUG_PATTERN 0
 
 #include <inttypes.h>
 #include <stdio.h>

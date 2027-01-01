@@ -55,10 +55,6 @@ gesture_event_t GestureTapUpdate(gesture_tap_t *t, avg_jerk_t *data, gesture_fra
         //ESP_LOGI("Taps","Data is not ready");
         return gest;
     }
-    if (t->tap_count == 0) // ignore train if in movement during first impulse
-    {
-        t->ignore_train = t->rot_hist[t->rot_idx] > ROT_THR;
-    }
     if (data->jrk_avg >= (t->tap_count > 0 ? J_THR_2 : J_THR_1) && !t->in_spike) // jrk rises but no spike detected
     {
         //ESP_LOGI("TAPS","Spike is rising - %.2f", data->jrk_avg);
@@ -71,6 +67,11 @@ gesture_event_t GestureTapUpdate(gesture_tap_t *t, avg_jerk_t *data, gesture_fra
                 // not enough time has passed since last spike so ignore
                 return gest;
             }
+        }
+        if (t->tap_count == 0) // ignore train if in movement during first impulse
+        {
+            uint8_t oldest = (t->rot_idx + 1) % ROT_HIST_COUNT;
+            t->ignore_train = t->rot_hist[oldest] > ROT_THR;
         }
         t->in_spike = true;
         t->t_start = esp_timer_get_time();
@@ -155,11 +156,17 @@ void GestureTapSmoothRot(float gmag, gesture_tap_t *taps)
         {
             sum += taps->rot_smooth[idx];
         }
-        taps->rot_idx++;
-        if (taps->rot_idx >= ROT_HIST_COUNT)
+        float avg = sum / (float)ROT_SMOOTH_COUNT;
+        if (taps->rot_idx >= ROT_HIST_COUNT) // first average since a reset
         {
+            for (uint8_t idx = 0; idx < ROT_HIST_COUNT; idx++)
+                taps->rot_hist[idx] = avg;
             taps->rot_idx = 0;
         }
-        taps->rot_hist[taps->rot_idx] = sum / (float)ROT_SMOOTH_COUNT;
+        else
+        {
+            taps->rot_idx = (taps->rot_idx + 1) % ROT_HIST_COUNT;
+            taps->rot_hist[taps->rot_idx] = avg;
+        }
     }
 }

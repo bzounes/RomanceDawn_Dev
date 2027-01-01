@@ -31,11 +31,11 @@
 #define SENSOR_RETRY_MS 500 // wait between restart attempts
 // LED and Gesture enabling
 #define LED_ENABLE 1
-#define TWIST_ENABLE 0
+#define TWIST_ENABLE 1
 #define TAP_ENABLE 1
-#define SHAKE_ENABLE 0
+#define SHAKE_ENABLE 1
 // BLE compile time enable for data collection
-#define IMU_STREAM 1
+#define IMU_STREAM 0
 // Timing trace compile time enable
 #define TIMING_ENABLE 0
 // Size of the message queue for sending MPU data to the LED task
