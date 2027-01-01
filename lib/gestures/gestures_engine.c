@@ -117,7 +117,7 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     gesture_event_t ev = GESTURE_NONE;
     ev = GestureShakeUpdate(eng->shake, eng->data, eng->current_frame);
     // Check if any impulses have been reported - override twist
-    if (eng->shake->shake_state == SHAKE_IDLE || eng->shake->shake_state == SHAKE_RISING)
+    if ((eng->current_frame->gmag <= 321.743) && (eng->shake->shake_state == SHAKE_IDLE || eng->shake->shake_state == SHAKE_RISING))
     {
         ev = GestureTapUpdate(eng->tap, eng->data, eng->current_frame);
     }

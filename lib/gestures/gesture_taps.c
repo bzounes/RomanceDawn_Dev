@@ -42,6 +42,16 @@ gesture_event_t GestureTapUpdate(gesture_tap_t *t, avg_jerk_t *data, gesture_fra
     if (data->jrk_avg >= (t->tap_count > 0 ? J_THR_2 : J_THR_1) && !t->in_spike) // jrk rises but no spike detected
     {
         //ESP_LOGI("TAPS","Spike is rising - %.2f", data->jrk_avg);
+        if (t->tap_count > 0)
+        {
+            // check if min delay has been exceeded
+            int64_t now = frame->ts;
+            if (now - t->last_tap < TRN_DEL)
+            {
+                // not enough time has passed since last spike so ignore
+                return gest;
+            }
+        }
         t->in_spike = true;
         t->t_start = esp_timer_get_time();
         t->b_count = 0;
@@ -81,7 +91,7 @@ gesture_event_t GestureTapUpdate(gesture_tap_t *t, avg_jerk_t *data, gesture_fra
     if (!t->in_spike && t->in_train)
     {
         int64_t now = esp_timer_get_time();
-        if (now - t->last_tap > TRN_DEL)
+        if (now - t->last_tap > TRN_DUR) // want wait until we are sure the train is done 
         {
             //ESP_LOGI("TAPS","Resolving Spikes");
             // enough time has passed to resolve

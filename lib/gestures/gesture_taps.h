@@ -8,14 +8,15 @@
 #define GESTURE_TAPS_H
 #include "gestures_common.h"
 //Define tuning parameters for taps
-#define J_THR_1 0.55  // Jerk threshold to trigger tracking first spike
-#define J_THR_2 0.264499// Jerk threshold to trigger tracking following spikes
-#define J_TOL 0  // Tolerance for jerk following bellow threshold
-#define MIN_DUR_1  30000 // Minimum spike duration to be counted
-#define MIN_DUR_2 29992
-#define MAX_DUR_1 65000 // Maximum spike duration to be counted
-#define MAX_DUR_2 65000
-#define TRN_DEL  250014 //maximum delay bewteen spikes
+#define J_THR_1 0.466191  // Jerk threshold to trigger tracking first spike
+#define J_THR_2 0.466191// Jerk threshold to trigger tracking following spikes
+#define J_TOL 5  // Tolerance for jerk following bellow threshold
+#define MIN_DUR_1  24951 // Minimum spike duration to be counted
+#define MIN_DUR_2 24951
+#define MAX_DUR_1 120000 // Maximum spike duration to be counted
+#define MAX_DUR_2 101786
+#define TRN_DEL  174939 //maximum delay bewteen spikes
+#define TRN_DUR  377774 // maximum length of spike train
 
 typedef struct 
 {
