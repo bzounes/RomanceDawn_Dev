@@ -92,6 +92,8 @@ gesture_engine_error_t update_engine(gesture_engine_t *eng, mpu6050_acce_value_t
     unit3(eng->current_frame->g);
     // update rolling average
     GestureAddToAvg(eng->data, eng->current_frame->jmag);
+    // update rolling rotation average for tap detection
+    GestureTapSmoothRot(eng->current_frame->gmag, eng->tap);
 
     // at this point new data has been intaken. Determine if geterure is detected
     const gesture_rotation_t rot = calc_twist(eng->current_frame);

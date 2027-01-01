@@ -17,6 +17,10 @@
 #define MAX_DUR_2 101786
 #define TRN_DEL  174939 //maximum delay bewteen spikes
 #define TRN_DUR  377774 // maximum length of spike train
+// for preventing false detections from set down
+#define ROT_HIST_COUNT 10
+#define ROT_SMOOTH_COUNT 80
+#define ROT_THR 26.0f
 
 typedef struct 
 {
@@ -28,6 +32,12 @@ typedef struct
     int64_t ref_until;
     uint8_t b_count;
     bool in_train;
+    bool ignore_train;
+    uint8_t smooth_idx;
+    float *rot_smooth;
+    uint8_t rot_idx;
+    float *rot_hist;
+    bool rot_ready;
 
 } gesture_tap_t;
 
@@ -35,4 +45,6 @@ gesture_tap_t *InitTapGesture(avg_jerk_t *data);
 void GestureTapReset(gesture_tap_t *taps);
 gesture_event_t GestureTapUpdate(gesture_tap_t *t, avg_jerk_t *data, gesture_frame_t *frame);
 gesture_event_t GestureTapResolve(gesture_tap_t *t);
+void GestureTapSmoothRot(float gmag, gesture_tap_t *taps);
+
 #endif

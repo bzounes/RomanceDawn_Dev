@@ -17,6 +17,18 @@ gesture_tap_t *InitTapGesture(avg_jerk_t *data)
     {
         return NULL;
     }
+    float *rot_smooth = malloc(sizeof(float)*ROT_SMOOTH_COUNT);
+    if(rot_smooth == NULL)
+    {
+        return NULL;
+    }
+    float *rot_hist = malloc(sizeof(float)*ROT_HIST_COUNT);
+    if(rot_hist == NULL)
+    {
+        return NULL;
+    }
+    taps->rot_smooth = rot_smooth;
+    taps->rot_hist = rot_hist;
     GestureTapReset(taps);
     return taps;
 }
@@ -29,15 +41,23 @@ void GestureTapReset(gesture_tap_t *taps)
     taps->ref_until = 0;
     taps->b_count = 0;
     taps->in_train = false;
+    taps->ignore_train = true;
+    taps->smooth_idx = 0;
+    taps->rot_idx = ROT_HIST_COUNT;
+    taps->rot_ready = false;
 }
 
 gesture_event_t GestureTapUpdate(gesture_tap_t *t, avg_jerk_t *data, gesture_frame_t *frame)
 {
     gesture_event_t gest = GESTURE_NONE;
-    if(!data->ready) //fill up average windows
+    if(!data->ready || !t->rot_ready) //fill up average windows
     {
         //ESP_LOGI("Taps","Data is not ready");
         return gest;
+    }
+    if (t->tap_count == 0) // ignore train if in movement during first impulse
+    {
+        t->ignore_train = t->rot_hist[t->rot_idx] > ROT_THR;
     }
     if (data->jrk_avg >= (t->tap_count > 0 ? J_THR_2 : J_THR_1) && !t->in_spike) // jrk rises but no spike detected
     {
@@ -95,7 +115,7 @@ gesture_event_t GestureTapUpdate(gesture_tap_t *t, avg_jerk_t *data, gesture_fra
         {
             //ESP_LOGI("TAPS","Resolving Spikes");
             // enough time has passed to resolve
-            gest = GestureTapResolve(t);
+            gest = t->ignore_train ? GESTURE_NONE : GestureTapResolve(t);
             t->in_train = false;
             t->tap_count = 0;
         }
@@ -114,4 +134,32 @@ gesture_event_t GestureTapResolve(gesture_tap_t *t)
         return GESTURE_DOUBLE_TAP;
     }
     return GESTURE_NONE; // not a tap or double tap
+}
+
+void GestureTapSmoothRot(float gmag, gesture_tap_t *taps)
+{
+    taps->rot_smooth[taps->smooth_idx++] = gmag;
+    if (taps->smooth_idx == ROT_SMOOTH_COUNT)
+    {
+        taps->smooth_idx = 0;
+        if (!taps->rot_ready)
+        {
+            taps->rot_ready = true;
+        }
+    }
+    if(taps->rot_ready)
+    {
+        // calculate new rolling average
+        float sum = 0;
+        for (uint8_t idx = 0; idx < ROT_SMOOTH_COUNT; idx++)
+        {
+            sum += taps->rot_smooth[idx];
+        }
+        taps->rot_idx++;
+        if (taps->rot_idx >= ROT_HIST_COUNT)
+        {
+            taps->rot_idx = 0;
+        }
+        taps->rot_hist[taps->rot_idx] = sum / (float)ROT_SMOOTH_COUNT;
+    }
 }
