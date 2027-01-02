@@ -2,7 +2,25 @@
 // main.c
 // Brenden Zounes
 // 12/3/2026
-//
+// RomanceDawn main file. This is a software for an interactive smart light 
+// device that uses accelerometer data to interpret gestutres (shake, twists, 
+// and taps) as the primary method of interfacing with the device. Single 
+// tapping toggles a lock state. Double tapping toggles the configuration mode
+// which, depending on the active pattern, adjusts the color, brightness, tempo,
+// and palette of the active pattern. Shaking the device changes the pattern.
+// twisting acts as a way to adjust the color, brightness, tempo, or palette
+// depending of the configuration mode. Only horizontal twist (yaw) changes the
+// settings and works in any orrientation. FreeRTOS is leveraged to coordinate 
+// 3 tasks: scheduler, MPU, and LED. The scheduler task runs at 200 Hz and 
+// releases a semaphore when appropriate for the MPU or LED task. The MPU task
+// runs at 200 Hzs and uses an MPU6050 library to read sensor data and process 
+// the data to interpret if a gesture has occured. The LED task runs at 66.7 Hz
+// and manages the internal pattern state machine and rendering the LEDs. This
+// software was developed on an ESP32 devkit with an MPU6050 module and WS2812
+// LED strip. The native ESP-IDF led_strip library is used for the LED control.
+// This main file contains configurations for enabling BLE streaming of 
+// accelerometer data and outputing timing / load metrics to a serial port. The
+// LED rendering and gesture reactions can be enabled from this file as well.
 
 #include "led_strip.h"
 #include "led_control.h"
@@ -44,6 +62,7 @@ static SemaphoreHandle_t mpu_sem, led_sem;
 
 const char TAG[] = "Romance_Dawn_V2";
 
+// Flash colors for transitioning modes and locking
 static RGB clr_flash = {0,0,255};
 static RGB brt_flash = {255,255,255};
 static RGB tmp_flash = {255,255,0};
@@ -53,6 +72,7 @@ static RGB ulk_flash = {0,255,0};
 
 #define NIGHT_MIN_BLUE 2 //prevents the night sky from going completly black
 
+// Compile time option to output timing metrics
 #if TIMING_ENABLE
 // For timing stats tracing
 typedef struct { uint32_t n, max; uint64_t sum; } stat_t;
@@ -106,6 +126,7 @@ static void StatAdd(stat_t *s, uint32_t v)
 }
 #endif
 
+// Configuration for BLE data streaming
 #if IMU_STREAM
 #include "ble.h"
 #define PKT_SIZE 4
@@ -124,6 +145,7 @@ extern volatile bool subscribed;
 static imu_sample_t batch[PKT_SIZE];
 #endif
 
+// Format for message queue between MPU and LED tasks
 typedef struct 
 {
     gesture_pos_tracker_t tpos;
@@ -153,6 +175,9 @@ static RGB *ModeFlash(twist_mode_t mode)
     }
 }
 
+// LED task. Manages the internal state machine for the patterns and rendering
+// of the LEDs. Consumes messages from the MPU queue to respond to which gesture
+// was detected
 TaskHandle_t led_task_hdl = NULL;
 void LedTask(void *pvParameters)
 {
@@ -241,6 +266,7 @@ void LedTask(void *pvParameters)
             {
                 switch (led_state.twist_mode)
                 {
+                // Adjust the display color 
                 case TWIST_COLOR:
                     switch (led_state.pat->name)
                     {
@@ -251,10 +277,10 @@ void LedTask(void *pvParameters)
                         FullUpdateColor((full_param_t *)led_state.pat->params, data.rot.angle);
                         break;
                     default:
-                        //TODO
                         break;
                     }
                     break;
+                // Adjust the global brighness
                 case TWIST_BRIGHTNESS:
                     led_state.brightness += data.rot.angle/720.0f;
                     if (led_state.brightness > BRIGHTNESS_MAX)
@@ -266,6 +292,7 @@ void LedTask(void *pvParameters)
                         led_state.brightness = BRIGHTNESS_MIN;
                     }
                     break;
+                // Adjust the pattern tempo
                 case TWIST_TEMPO:
                     switch (led_state.pat->name)
                     {
@@ -304,6 +331,7 @@ void LedTask(void *pvParameters)
                             break;
                     }
                     break;
+                // Adjust the pattern palette
                 case TWIST_PALLETE: 
                     UpdatePos(&led_state.pal_pos, data.rot.angle);
                     led_state.pal_idx = (uint8_t)((led_state.pal_pos*pal_count)/360.0);
@@ -358,7 +386,8 @@ void LedTask(void *pvParameters)
                         flash.clr = &lck_flash;
                     }
                 }  
-            }           
+            }
+            // State machine managing configuration mode           
             else if (gest == GESTURE_DOUBLE_TAP && !led_state.locked && TAP_ENABLE)
             {
                 if(led_state.pat->name == PNAME_LED_MAP)
@@ -432,7 +461,8 @@ void LedTask(void *pvParameters)
                     flash.active = true;
                     flash.clr = ModeFlash(led_state.twist_mode);
                 }            
-            }           
+            }
+            // State machine managing active pattern           
             else if (gest == GESTURE_SHAKE && SHAKE_ENABLE)
             {
                 if(!led_state.locked)
@@ -487,6 +517,7 @@ void LedTask(void *pvParameters)
         // render layer - actually updates the leds
         if (LED_ENABLE)
         {
+            // Dynamic patterns change on their own
             if (led_state.pat->pat_type == PATTERN_DYNAMIC) 
             {
                 if (led_state.pat->name == PNAME_ROTATE)
@@ -544,6 +575,7 @@ void LedTask(void *pvParameters)
                     }
                 }
             }
+            // Gravity patterns use the gravity orientation for the pattern
             else if (led_state.pat->pat_type == PATTERN_GRAVITY)
             {
                 if (led_state.pat->name == PNAME_FIRE && steady.n >= 0)
@@ -573,6 +605,7 @@ void LedTask(void *pvParameters)
                     }
                 }
             }
+            // Procedual patterns are procedual generated based on the scene
             else if (led_state.pat->pat_type == PATTERN_PROCEDUAL)
             {
                 if (led_state.pat->name == PNAME_SNOW_GLOBE)
@@ -645,6 +678,7 @@ void LedTask(void *pvParameters)
                     }
                 }
             }
+            // Time patterns are rendered based on the current time
             else if (led_state.pat->pat_type == PATTERN_TIME)
             {
                 if(led_state.pat->name == PNAME_SOLAR)
@@ -680,6 +714,7 @@ void LedTask(void *pvParameters)
                     }
                 }
             }
+            // Static patterns do not change unless interacted with
             else // PATTERN_STATIC
             {
                 if (led_state.pat->name == PNAME_FULL)
@@ -790,6 +825,9 @@ static void StartSensor(i2c_master_bus_handle_t bus, mpu6050_handle_t mpu)
     }
 }
 
+// Task for reading accelerometer data and piping it to the gesture engine. If 
+// a gesture is detected, a message will be sent to a queue for the LED task to
+// update.
 TaskHandle_t mpu_task_hdl = NULL;
 void MpuTask(void *pvParameters)
 {
@@ -819,10 +857,12 @@ void MpuTask(void *pvParameters)
     mpu6050_gyro_value_t gyro;
     mpu6050_raw_acce_value_t racce;
     mpu6050_raw_gyro_value_t rgyro;
-    uint8_t counter = 0;
     uint8_t errors = 0;
-    // timing variables
+    // BLE streaming variables
+#if IMU_STREAM
+    uint8_t counter = 0;
     int64_t read_start;
+#endif
     // initialize gesture engine
     gesture_engine_t eng = {NULL, GESTURE_NONE, NULL, NULL, NULL, NULL, NULL};
     if(init_gesture_engine(&eng) != GESTURE_OK)
@@ -842,8 +882,9 @@ void MpuTask(void *pvParameters)
         uint32_t rel = mpu_rel;
         StatAdd(&st_mpu_start, (uint32_t)esp_timer_get_time() - rel);
 #endif
-        // Read from device 1
+#if IMU_STREAM
         read_start = esp_timer_get_time();
+#endif
         ret = ReadSensor(mpu6050, &acce, &racce, &gyro, &rgyro);
         if (ret != ESP_OK)
         {          
@@ -865,7 +906,7 @@ void MpuTask(void *pvParameters)
         errors = 0;
         // proccess data
         update_engine(&eng, &acce, &gyro, esp_timer_get_time());
-        // Send copy of current position struct
+        // Send copy of data from pointers owned by gesture engine
         mpu_msg_t msg = {*eng.tpos, *eng.current_frame};
         if (xQueueSend(angleQueue, &msg, 0) != pdPASS)
         {
@@ -903,6 +944,7 @@ void MpuTask(void *pvParameters)
     }
 }
 
+// Task for coordinating when the release the MPU and LED tasks
 TaskHandle_t sched_task_hdl = NULL;
 void SchedTask(void *pvParameters)
 {
