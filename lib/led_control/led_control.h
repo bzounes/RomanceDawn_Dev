@@ -12,23 +12,13 @@
 #define MAX_LED 62
 #define BRIGHTNESS_MIN 0.025f // keeps the globe and its feedback flashes visible
 #define BRIGHTNESS_MAX 0.5f
-// LED Segments definitions
-#define LED_S1_START 0
-#define LED_S1_END 8
-#define LED_S2_START 9
-#define LED_S2_END 16
-#define LED_S3_START 17
-#define LED_S3_END 23
-#define LED_S4_START 24
-#define LED_S4_END 32
-#define LED_S5_START 32
-#define LED_S5_END 40
-#define LED_S6_START 41
-#define LED_S6_END 47
-#define LED_S7_START 48
-#define LED_S7_END 54
-#define LED_S8_START 55
-#define LED_S8_END 61
+
+typedef struct
+{
+    uint8_t *arr;
+    size_t size;
+} led_seg_t;
+
 
 // data types
 typedef struct 

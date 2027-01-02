@@ -8,15 +8,25 @@
 #include "esp_log.h"
 #include "esp_random.h"
 
-static uint8_t led_segs[8][2] = {
-    {LED_S2_START,LED_S2_END},
-    {LED_S8_START,LED_S8_END},
-    {LED_S5_START,LED_S5_END},
-    {LED_S6_START,LED_S6_END},
-    {LED_S1_START,LED_S1_END},
-    {LED_S7_START,LED_S7_END},
-    {LED_S4_START,LED_S4_END},
-    {LED_S3_START,LED_S3_END},
+// LED segment mapping
+static uint8_t led_seg_0[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+static uint8_t led_seg_1[9] = {9, 10, 11, 12, 13, 14, 15, 16, 32};
+static uint8_t led_seg_2[7] = {17, 18, 19, 20, 21, 22, 23};
+static uint8_t led_seg_3[8] = {24, 25, 26, 27, 28, 29, 30, 31};
+static uint8_t led_seg_4[8] = {33, 34, 35, 36, 37, 38, 39, 40};
+static uint8_t led_seg_5[7] = {41, 42, 43, 44, 45, 46, 47};
+static uint8_t led_seg_6[7] = {48, 49, 50, 51, 52, 53, 54};
+static uint8_t led_seg_7[7] = {55, 56, 57, 58, 59, 60, 61};
+
+static led_seg_t led_segs[8] = {
+    (led_seg_t){&led_seg_0[0], 9},
+    (led_seg_t){&led_seg_1[0], 9},
+    (led_seg_t){&led_seg_2[0], 7},
+    (led_seg_t){&led_seg_3[0], 8},
+    (led_seg_t){&led_seg_4[0], 8},
+    (led_seg_t){&led_seg_5[0], 7},
+    (led_seg_t){&led_seg_6[0], 7},
+    (led_seg_t){&led_seg_7[0], 7},
 };
 
 // Set, clear, toggle, and test one LED
@@ -34,7 +44,10 @@ bool led_is_on(led_mask_t m, unsigned i)
 
 RGB ScaleBrightness(const RGB *color, float scale)
 {
-    RGB output = {(uint8_t)(color->r * scale),(uint8_t)(color->g * scale),(uint8_t)(color->b * scale)};
+    RGB output = {
+        (uint8_t)(color->r * scale + 0.05f),
+        (uint8_t)(color->g * scale + 0.05f),
+        (uint8_t)(color->b * scale + 0.05f)};
     return output;
 }
 
@@ -103,9 +116,11 @@ bool roll_random_float(float x)
 
 void set_segement(led_strip_handle_t strip, uint8_t idx, RGB clr)
 {
-    for(uint8_t ldx = led_segs[idx][0]; ldx <= led_segs[idx][1]; ldx++)
+    uint8_t *seg = led_segs[idx].arr;
+    size_t lsize = led_segs[idx].size;
+    for(uint8_t ldx = 0; ldx < lsize; ldx++)
     {
-        led_strip_set_pixel(strip, ldx, clr.r, clr.g, clr.b);
+        led_strip_set_pixel(strip, seg[ldx], clr.r, clr.g, clr.b);
     }
 }
 

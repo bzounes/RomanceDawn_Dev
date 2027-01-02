@@ -9,6 +9,8 @@
 
 #define APEX_MARGIN 0.05f // new LED must be this much closer to up before switching
 #define APEX_NONE 255
+#define BODY_RADIUS_COS 0.8192f // cos(35 deg)
+
 
 void SolarInit(solar_param_t *params)
 {
@@ -17,19 +19,17 @@ void SolarInit(solar_param_t *params)
     params->glow = (RGB){255, 90, 20};
     params->sunset = (RGB){255, 100, 50};
     params->sun = (RGB){255, 220, 40};
-    params->period = 5000;
+    params->period = 2500;
     params->phase = 0;
     params->moon = (RGB){200, 200, 200};
-    params->sunset_angle_low = 75;
-    params->sunset_angle_high = 105;
+    params->sunset_angle_low = 70;
+    params->sunset_angle_high = 110;
     params->up = (vec3){0, 0, 1};
-    params->sdx = calc_closest((vec3){0, 0, 1});
-    params->mdx = calc_closest((vec3){0, 0, -1});
     params->apex = APEX_NONE;
 }
 void SolarAdjustTempo(solar_param_t *params, float rot)
 {
-    params->period = fminf(fmaxf(params->period + rot*10.0f, 8.0f), 5000.0f);
+    params->period = fminf(fmaxf(params->period + rot*10.0f, 50.0f), 5000.0f);
 }
 
 void SolarCalcApex(solar_param_t *params, gesture_frame_t *frame)
@@ -63,12 +63,12 @@ void SolarCalcApex(solar_param_t *params, gesture_frame_t *frame)
 float SolarCalcAngle(solar_param_t *params)
 {
     float a = (2*3.14)*((float)params->phase/params->period);
-    vec3 axis = {-params->up.y, params->up.x, 0};
+    float s = sqrtf(params->up.x*params->up.x + params->up.y*params->up.y);
+    vec3 axis = s > 0.001f ? (vec3){-params->up.y/s, params->up.x/s, 0} : (vec3){1, 0, 0};
     //rodrigues
     vec3 pos = rotate_vec3(params->up, axis, a);
     // calculate position of each led and determine if there are above of bellow the horizion
-    params->sdx = calc_closest(pos);
-    params->mdx = calc_closest((vec3){-pos.x, -pos.y, -pos.z});
+    params->pos = pos;
     return calc_grav_angle_deg(pos, params->up); // position angle relative to sun     
 }
 
@@ -103,40 +103,35 @@ RGB SolarBackgroundColor(solar_param_t *params, float angle)
 
 RGB SolarRenderScene(solar_param_t *params, float angle, RGB c, uint8_t idx)
 {
-    if (angle > params->sunset_angle_high)
+    RGB body;
+    if (angle <= 90.0f)
     {
-        //rendering moon
-        if (idx == params->mdx)
-        {
-            return params->moon;
-        }
-    }
-    else if (angle <= params->sunset_angle_low)
-    {
-        if(idx == params->sdx)
-        {
-            return params->sun;
-        }
+        float t = (angle - params->sunset_angle_low)/(90.0f - params->sunset_angle_low);
+        body = lerp(&params->sun, &params->sunset, fmaxf(t, 0.0f));
     }
     else
     {
-        // inbetween so render both
-        if (idx == params->sdx)
-        {
-            if (angle <= 90.0)
-            {
-                // transition sun to sunset color
-                return lerp(&params->sun, &params->sunset, (angle - params->sunset_angle_low)/(90.0 - params->sunset_angle_low));
-            }
-        }
-        else if (idx == params->mdx)
-        {
-            if (angle > 90.0)
-            {
-                // transition sun to sunset color
-                return lerp(&params->moon, &params->sunset, (params->sunset_angle_high - angle)/(params->sunset_angle_high - 90.0));
-            }
-        }
+        float t = (params->sunset_angle_high - angle)/(params->sunset_angle_high - 90.0f);
+        body = lerp(&params->moon, &params->sunset, fmaxf(t, 0.0f));
     }
-    return c;
+    return lerp(&c, &body, params->weight[idx]);
+}
+
+void SolarCalcWeights(solar_param_t *params, float angle)
+{
+    // the moon is opposite the sun
+    vec3 body = (angle <= 90.0f) ? params->pos : mul(params->pos, -1.0f);
+    float peak = 0.0f;
+    for (uint8_t idx = 0; idx < MAX_LED; idx++)
+    {
+        vec3 led = {LED_GRAVITY[idx][0], LED_GRAVITY[idx][1], LED_GRAVITY[idx][2]};
+        float t = (dot(led, body) - BODY_RADIUS_COS)/(1.0f - BODY_RADIUS_COS);
+        t = fminf(fmaxf(t, 0.0f), 1.0f);
+        t = t*t*(3.0f - 2.0f*t); // ease in and out
+        params->weight[idx] = t;
+        peak = fmaxf(peak, t);
+    }
+    // keep the brightest LED at full, so the sun doesn't dim between LEDs
+    for (uint8_t idx = 0; peak > 0.0f && idx < MAX_LED; idx++)
+        params->weight[idx] /= peak;
 }

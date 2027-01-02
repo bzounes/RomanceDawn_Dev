@@ -24,8 +24,8 @@ typedef struct
     int16_t phase;
     float sunset_angle_high;
     float sunset_angle_low;
-    uint8_t sdx;
-    uint8_t mdx;
+    vec3 pos;
+    float weight[MAX_LED];
     uint8_t apex;
 }solar_param_t;
 
@@ -35,4 +35,5 @@ void SolarCalcApex(solar_param_t *params, gesture_frame_t *frame);
 float SolarCalcAngle(solar_param_t *params);
 RGB SolarBackgroundColor(solar_param_t *params, float angle);
 RGB SolarRenderScene(solar_param_t *params, float angle, RGB c, uint8_t idx);
+void SolarCalcWeights(solar_param_t *params, float angle);
 #endif

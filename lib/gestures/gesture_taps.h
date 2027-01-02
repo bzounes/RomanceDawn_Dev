@@ -19,8 +19,8 @@
 #define TRN_DUR  377774 // maximum length of spike train
 // for preventing false detections from set down
 #define ROT_HIST_COUNT 10
-#define ROT_SMOOTH_COUNT 40
-#define ROT_THR 18.0f
+#define ROT_SMOOTH_COUNT 80
+#define ROT_THR 26.0f
 
 typedef struct 
 {

@@ -41,7 +41,8 @@ vec3 rotate_vec3(vec3 v, vec3 axis, float angle)
 
 float calc_grav_angle_deg(vec3 pos, vec3 ref)
 {
-    return acosf(dot(ref, pos) / (mag(ref) * mag(pos))) * 180.0f / 3.14159265f;
+    float c = dot(ref, pos) / (mag(ref) * mag(pos));
+    return acosf(fminf(fmaxf(c, -1.0f), 1.0f)) * 180.0f / 3.14159265f;
 }
 
 float calc_grav_distance(const float x, const float y, const float z, uint8_t ldx)

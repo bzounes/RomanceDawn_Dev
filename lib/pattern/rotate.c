@@ -16,7 +16,7 @@ void RotateInit(rotate_param_t *params)
 
 void RotateAdjustTempo(rotate_param_t *params, float rot)
 {
-    params->period = fminf(fmaxf(params->period + rot, 5.0f), 500.0f);
+    params->period = fminf(fmaxf(params->period + rot/360.0, 5.0f), 500.0f);
 }
 
 RGB RotateUpdate(uint8_t pdx, uint8_t idx, size_t psize, const RGB *pal, int16_t cycle, float period)

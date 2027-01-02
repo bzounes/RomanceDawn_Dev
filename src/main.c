@@ -51,6 +51,8 @@ static RGB pal_flash = {0,255,255};
 static RGB lck_flash = {255,0,0};
 static RGB ulk_flash = {0,255,0};
 
+#define NIGHT_MIN_BLUE 2 //prevents the night sky from going completly black
+
 #if TIMING_ENABLE
 // For timing stats tracing
 typedef struct { uint32_t n, max; uint64_t sum; } stat_t;
@@ -654,6 +656,7 @@ void LedTask(void *pvParameters)
                         SolarCalcApex(params, &steady);
                     }
                     float angle_deg = SolarCalcAngle(params);
+                    SolarCalcWeights(params, angle_deg);
                     RGB c = SolarBackgroundColor(params, angle_deg);
                     // set led colors and render the scene
                     for (uint8_t idx = 0; idx < MAX_LED; idx++)
@@ -664,6 +667,10 @@ void LedTask(void *pvParameters)
                             cs = RGBlend(cs, *flash.clr, k*255);
                         }
                         cs = ScaleBrightness(&cs, led_state.brightness);
+                        if (angle_deg > 90.0f && cs.b < NIGHT_MIN_BLUE)
+                        {
+                            cs.b = NIGHT_MIN_BLUE;
+                        }
                         led_strip_set_pixel(strip, idx, cs.r, cs.g, cs.b);
                     }
                     params->phase++;
